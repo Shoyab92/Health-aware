@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Edit disease | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+  {% set active = 'admin' %}
+
+  <main class="ha-container" style="max-width: 720px;">
+    <a href="/admin" style="display:inline-flex;align-items:center;gap:.4rem;margin:1rem 0;color:var(--ha-text-soft);"><i class="fas fa-arrow-left"></i> Back to admin</a>
+    <div class="ha-card ha-fade-up" style="padding: 1.8rem;">
+      <h1 style="font-size:1.6rem;display:flex;align-items:center;gap:.5rem;"><i class="fas fa-pen"></i> Edit disease</h1>
+      <p style="color:var(--ha-text-soft); margin: .3rem 0 1.2rem;">Update the knowledge base entry. Risk level controls the badge shown to users.</p>
+      <form id="editForm" class="ha-stack" style="gap:.8rem;">
+        <div class="ha-field"><label class="ha-label">Name</label><input class="ha-input" name="name" required /></div>
+        <div class="ha-field"><label class="ha-label">Symptoms (comma separated)</label><textarea class="ha-textarea" name="symptoms" rows="2" required></textarea></div>
+        <div class="ha-field"><label class="ha-label">Meaning / description</label><textarea class="ha-textarea" name="meaning" rows="3" required></textarea></div>
+        <div class="ha-field"><label class="ha-label">Recovery tips (separate with | )</label><textarea class="ha-textarea" name="tips" rows="3" required></textarea></div>
+        <div class="ha-field"><label class="ha-label">Category</label><input class="ha-input" name="category" placeholder="e.g. Respiratory" /></div>
+        <div class="ha-field"><label class="ha-label">Specialties (comma-separated)</label><input class="ha-input" name="specialties" placeholder="e.g. Cardiologist, General Physician" /></div>
+        <div class="ha-field"><label class="ha-label">Risk level</label>
+          <select class="ha-select" name="risk" required>
+            <option value="Low">🟢 Low</option><option value="Medium">🟡 Medium</option><option value="High">🔴 High</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+          <button class="ha-btn" type="submit"><i class="fas fa-save"></i> Save changes</button>
+          <a class="ha-btn ha-btn--ghost" href="/admin"><i class="fas fa-xmark"></i> Cancel</a>
+        </div>
+        <div id="loadStatus" class="ha-banner" style="display:none"></div>
+      </form>
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+  (function () {
+    const id = {{ disease_id|tojson }};
+    const form = document.getElementById('editForm');
+    const status = document.getElementById('loadStatus');
+
+    function show(msg, kind) {
+      status.className = 'ha-banner ' + (kind || '');
+      status.textContent = msg;
+      status.style.display = 'flex';
+    }
+
+    HA.api.get('/api/diseases/' + id).then((res) => {
+      const d = res.data || {};
+      form.elements.name.value = d.name || '';
+      form.elements.symptoms.value = d.symptoms || '';
+      form.elements.meaning.value = d.meaning || '';
+      form.elements.tips.value = d.tips || '';
+      form.elements.risk.value = d.risk || 'Low';
+      form.elements.category.value = d.category || '';
+      form.elements.specialties.value = (d.specialties || []).join(', ');
+    }).catch((err) => show(err.message || 'Could not load disease.', 'error'));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = form.querySelector('button[type=submit]');
+      const data = {
+        name: form.elements.name.value.trim(),
+        symptoms: form.elements.symptoms.value.trim(),
+        meaning: form.elements.meaning.value.trim(),
+        tips: form.elements.tips.value.trim(),
+        risk: form.elements.risk.value,
+        category: form.elements.category.value.trim(),
+        specialties: form.elements.specialties.value.split(',').map((s) => s.trim()).filter(Boolean),
+      };
+      if (!data.name || !data.symptoms || !data.meaning || !data.tips) { HA.toast.error('All required fields must be filled.'); return; }
+      const original = button.innerHTML;
+      button.disabled = true; button.innerHTML = '<span class="ha-spinner"></span> Saving…';
+      try {
+        await HA.api.put('/api/diseases/' + id, data);
+        HA.toast.success('Disease updated');
+        setTimeout(() => { window.location.href = '/admin'; }, 600);
+      } catch (err) {
+        HA.toast.error((err.errors ? Object.values(err.errors).join(' ') : err.message) || 'Save failed');
+      } finally {
+        button.disabled = false; button.innerHTML = original;
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

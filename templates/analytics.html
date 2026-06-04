@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Analytics dashboard | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .analytics-shell { padding-bottom: 3rem; }
+    .stat-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin: 1.2rem 0; }
+    @media (max-width: 1100px) { .stat-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) { .stat-row { grid-template-columns: repeat(2, 1fr); } }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 1.2rem;
+    }
+    @media (max-width: 980px) { .charts-grid { grid-template-columns: 1fr; } }
+
+    .chart-card { padding: 1.3rem; min-height: 330px; }
+    .chart-card h2 { font-size: 1rem; }
+    .chart-canvas-wrap { position: relative; height: 280px; margin-top: .8rem; }
+
+    .secondary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 1.2rem;
+      margin-top: 1.2rem;
+    }
+    @media (max-width: 1100px) { .secondary-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 720px) { .secondary-grid { grid-template-columns: 1fr; } }
+
+    .keyword-list { display: flex; flex-direction: column; gap: 0.55rem; }
+    .keyword-row {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.55rem 0.7rem;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      border-radius: var(--r-md);
+      font-size: .9rem;
+    }
+    .keyword-row .bar {
+      flex: 1; height: 6px; border-radius: 4px;
+      background: rgba(255,255,255,0.06); overflow: hidden;
+    }
+    .keyword-row .bar > span {
+      display: block; height: 100%;
+      background: linear-gradient(90deg, var(--ha-primary), var(--ha-accent));
+    }
+    .keyword-row .num { font-weight: 700; color: var(--ha-text); width: 36px; text-align: right; }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+
+  <main class="ha-container analytics-shell">
+    <section class="ha-fade-up" style="margin-top: 1rem;">
+      <span class="ha-chip ha-chip--accent"><i class="fas fa-chart-line"></i> Live analytics</span>
+      <h1 style="margin-top: .6rem;">Healthcare analytics dashboard</h1>
+      <p style="max-width: 680px;">
+        A real-time view of platform activity — conversations, trending symptoms, disease
+        risk distribution, and the doctor directory by city and specialty.
+      </p>
+    </section>
+
+    <div class="stat-row" id="statRow">
+      <div class="ha-stat"><div class="ha-stat__icon"><i class="fas fa-users"></i></div><div><div class="ha-stat__num" id="stUsers">0</div><div class="ha-stat__label">Users</div></div></div>
+      <div class="ha-stat tone-info"><div class="ha-stat__icon"><i class="fas fa-user-doctor"></i></div><div><div class="ha-stat__num" id="stDoctors">0</div><div class="ha-stat__label">Doctors</div></div></div>
+      <div class="ha-stat tone-violet"><div class="ha-stat__icon"><i class="fas fa-book-medical"></i></div><div><div class="ha-stat__num" id="stDiseases">0</div><div class="ha-stat__label">Diseases</div></div></div>
+      <div class="ha-stat tone-rose"><div class="ha-stat__icon"><i class="fas fa-comment-medical"></i></div><div><div class="ha-stat__num" id="stChats">0</div><div class="ha-stat__label">Chats</div></div></div>
+      <div class="ha-stat tone-amber"><div class="ha-stat__icon"><i class="fas fa-envelope"></i></div><div><div class="ha-stat__num" id="stContacts">0</div><div class="ha-stat__label">Contacts</div></div></div>
+    </div>
+
+    <section class="charts-grid">
+      <div class="ha-card chart-card ha-fade-up">
+        <h2 class="ha-card__title"><i class="fas fa-chart-line"></i> Chats over the last 14 days</h2>
+        <div class="chart-canvas-wrap"><canvas id="chartChats"></canvas></div>
+      </div>
+      <div class="ha-card chart-card ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-chart-pie"></i> Disease risk distribution</h2>
+        <div class="chart-canvas-wrap"><canvas id="chartRisk"></canvas></div>
+      </div>
+    </section>
+
+    <section class="charts-grid" style="margin-top: 1.2rem;">
+      <div class="ha-card chart-card ha-fade-up">
+        <h2 class="ha-card__title"><i class="fas fa-chart-bar"></i> Doctors by specialty</h2>
+        <div class="chart-canvas-wrap"><canvas id="chartSpec"></canvas></div>
+      </div>
+      <div class="ha-card chart-card ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-city"></i> Doctors by city</h2>
+        <div class="chart-canvas-wrap"><canvas id="chartCity"></canvas></div>
+      </div>
+    </section>
+
+    <section class="secondary-grid">
+      <div class="ha-card chart-card ha-fade-up">
+        <h2 class="ha-card__title"><i class="fas fa-language"></i> Chat language split</h2>
+        <div class="chart-canvas-wrap" style="height: 230px;"><canvas id="chartLang"></canvas></div>
+      </div>
+      <div class="ha-card chart-card ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-robot"></i> AI vs Knowledge base</h2>
+        <div class="chart-canvas-wrap" style="height: 230px;"><canvas id="chartMode"></canvas></div>
+      </div>
+      <div class="ha-card chart-card ha-fade-up" data-delay="2">
+        <h2 class="ha-card__title"><i class="fas fa-fire"></i> Trending symptoms</h2>
+        <div class="keyword-list" id="keywordList">
+          <div class="ha-skeleton lg"></div>
+          <div class="ha-skeleton lg"></div>
+          <div class="ha-skeleton lg"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (function () {
+      Chart.defaults.color = '#cbd5e1';
+      Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+      Chart.defaults.font.family = "'Inter', sans-serif";
+
+      const PALETTE = ['#14b8a6', '#38bdf8', '#a78bfa', '#fb7185', '#fbbf24', '#6fe6b0', '#f97316', '#22d3ee'];
+
+      function counterUp(el, target) {
+        if (!el) return;
+        const start = performance.now();
+        const duration = 900;
+        const from = 0;
+        function tick(now) {
+          const t = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = Math.round(from + (target - from) * eased).toLocaleString();
+          if (t < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function lineChart(ctx, labels, data) {
+        return new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Chats',
+              data,
+              tension: 0.35,
+              borderColor: '#14b8a6',
+              backgroundColor: (c) => {
+                const gradient = c.chart.ctx.createLinearGradient(0, 0, 0, c.chart.height);
+                gradient.addColorStop(0, 'rgba(20, 184, 166, 0.45)');
+                gradient.addColorStop(1, 'rgba(20, 184, 166, 0)');
+                return gradient;
+              },
+              fill: true,
+              pointBackgroundColor: '#9bffcf',
+              pointRadius: 3,
+              pointHoverRadius: 6,
+              borderWidth: 2,
+            }],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(8,17,28,0.95)' } },
+            scales: {
+              x: { ticks: { maxRotation: 0, autoSkipPadding: 10 } },
+              y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { precision: 0 } },
+            },
+          },
+        });
+      }
+
+      function barChart(ctx, labels, data, options = {}) {
+        return new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              data,
+              backgroundColor: labels.map((_, i) => PALETTE[i % PALETTE.length]),
+              borderRadius: 8,
+              borderSkipped: false,
+              maxBarThickness: 36,
+            }],
+          },
+          options: {
+            indexAxis: options.horizontal ? 'y' : 'x',
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(8,17,28,0.95)' } },
+            scales: {
+              x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { precision: 0 } },
+              y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { precision: 0 } },
+            },
+          },
+        });
+      }
+
+      function doughnutChart(ctx, labels, data) {
+        return new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data,
+              backgroundColor: labels.map((_, i) => PALETTE[i % PALETTE.length]),
+              borderColor: 'rgba(8,17,28,0.95)',
+              borderWidth: 2,
+            }],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: { position: 'bottom', labels: { padding: 16, boxWidth: 12 } },
+              tooltip: { backgroundColor: 'rgba(8,17,28,0.95)' },
+            },
+          },
+        });
+      }
+
+      async function load() {
+        try {
+          const res = await HA.api.get('/api/analytics/dashboard');
+          const d = res.data || {};
+          const overview = d.overview || {};
+          counterUp(document.getElementById('stUsers'),    overview.users    || 0);
+          counterUp(document.getElementById('stDoctors'),  overview.doctors  || 0);
+          counterUp(document.getElementById('stDiseases'), overview.diseases || 0);
+          counterUp(document.getElementById('stChats'),    overview.chats    || 0);
+          counterUp(document.getElementById('stContacts'), overview.contacts || 0);
+
+          const chats = d.chats_per_day || [];
+          lineChart(document.getElementById('chartChats'),
+            chats.map((x) => new Date(x.date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })),
+            chats.map((x) => x.count));
+
+          const risk = d.disease_risk_split || [];
+          doughnutChart(document.getElementById('chartRisk'), risk.map((x) => x.risk), risk.map((x) => x.count));
+
+          const spec = (d.doctors_by_specialty || []).slice(0, 10);
+          barChart(document.getElementById('chartSpec'), spec.map((x) => x.specialty), spec.map((x) => x.count), { horizontal: true });
+
+          const cities = d.doctors_by_city || [];
+          barChart(document.getElementById('chartCity'), cities.map((x) => x.city), cities.map((x) => x.count));
+
+          const langs = d.chat_language_split || [];
+          if (langs.length) {
+            doughnutChart(document.getElementById('chartLang'), langs.map((x) => x.language), langs.map((x) => x.count));
+          } else {
+            document.getElementById('chartLang').parentElement.innerHTML = '<div class="ha-empty">No chat data yet.</div>';
+          }
+
+          const modes = d.chat_mode_split || [];
+          if (modes.length) {
+            doughnutChart(document.getElementById('chartMode'), modes.map((x) => x.mode.toUpperCase()), modes.map((x) => x.count));
+          } else {
+            document.getElementById('chartMode').parentElement.innerHTML = '<div class="ha-empty">No chat data yet.</div>';
+          }
+
+          const kw = d.trending_symptoms || [];
+          const list = document.getElementById('keywordList');
+          if (!kw.length) {
+            list.innerHTML = '<div class="ha-empty">No chat data — symptoms will appear once users chat.</div>';
+          } else {
+            const max = Math.max(...kw.map((k) => k.count)) || 1;
+            list.innerHTML = kw.map((k) => `
+              <div class="keyword-row">
+                <span style="min-width:88px;text-transform:capitalize;color:var(--ha-text)">${k.keyword}</span>
+                <span class="bar"><span style="width:${(k.count / max * 100).toFixed(1)}%"></span></span>
+                <span class="num">${k.count}</span>
+              </div>`).join('');
+          }
+        } catch (err) {
+          HA.toast.error(err.message || 'Failed to load analytics');
+        }
+      }
+
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HealthAware — Your AI Health Companion</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .home-shell { padding-bottom: 3rem; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 1.5rem;
+      margin: 1.6rem 0 1rem;
+    }
+    @media (max-width: 1100px) { .hero { grid-template-columns: 1fr; } }
+
+    .hero-main { padding: 2.4rem 2rem; position: relative; overflow: hidden; }
+    .hero-main .ha-blob { top: -30px; right: -40px; }
+    .hero-main h1 { font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.1; margin: .7rem 0 .8rem; position: relative; }
+    .hero-main .lede { font-size: 1.08rem; max-width: 640px; position: relative; }
+    .hero-actions { display: flex; gap: 0.7rem; flex-wrap: wrap; margin-top: 1.4rem; position: relative; }
+    .feature-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.4rem; position: relative; }
+
+    .hero-side { padding: 1.4rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+    .info-row {
+      display: flex; align-items: flex-start; gap: 0.85rem;
+      padding: 0.95rem; border-radius: var(--r-md);
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      transition: border-color .2s var(--ease);
+    }
+    .info-row:hover { border-color: var(--ha-accent); }
+    .info-row .ic {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.4rem 0; }
+    @media (max-width: 980px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .stats-grid { grid-template-columns: 1fr; } }
+
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 1.8rem; }
+    @media (max-width: 980px) { .features-grid { grid-template-columns: 1fr; } }
+
+    .feature-card { padding: 1.4rem 1.4rem 1.5rem; position: relative; overflow: hidden; }
+    .feature-card .icon-bubble {
+      width: 50px; height: 50px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; border-radius: 14px;
+      display: grid; place-items: center; font-size: 1.2rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 10px 25px -8px rgba(20,184,166,.7);
+    }
+    .feature-card h3 { font-size: 1.15rem; margin-bottom: 0.4rem; }
+    .feature-card p { font-size: 0.92rem; color: var(--ha-text-soft); }
+    .feature-card .arrow {
+      position: absolute; bottom: 1.1rem; right: 1.2rem;
+      color: var(--ha-accent); font-size: 1.1rem;
+      transition: transform .2s var(--ease);
+    }
+    .feature-card:hover .arrow { transform: translateX(4px); }
+
+    .qa-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.2rem; margin-top: 1.6rem; }
+    @media (max-width: 980px) { .qa-grid { grid-template-columns: 1fr; } }
+
+    .quick-symptoms { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+    .quick-symptoms a {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border-2);
+      padding: 0.55rem 0.95rem; border-radius: 999px;
+      color: var(--ha-text-soft); font-size: 0.85rem;
+      transition: all .2s var(--ease);
+    }
+    .quick-symptoms a:hover { border-color: var(--ha-accent); color: var(--ha-text); transform: translateY(-2px); }
+
+    .greeting-chip {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(20,184,166,0.16);
+      border: 1px solid rgba(111,230,176,0.4);
+      color: #d6ffec; padding: 0.4rem 0.95rem; border-radius: 999px;
+      font-weight: 500; font-size: .9rem;
+      position: relative; z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+
+  <main class="ha-container home-shell">
+
+    <section class="hero">
+      <div class="ha-card hero-main ha-fade-up">
+        <span class="ha-blob"></span>
+        <span class="greeting-chip"><i class="fas fa-hand-sparkles"></i> Welcome back, <strong data-user-name>{{ user_name or 'Friend' }}</strong></span>
+        <h1>An AI health companion that's <span style="background:linear-gradient(135deg,var(--ha-accent),var(--ha-info));-webkit-background-clip:text;background-clip:text;color:transparent">always with you.</span></h1>
+        <p class="lede">
+          Describe your symptoms in plain language. HealthAware analyses them, suggests likely conditions,
+          maps you to the right specialist, and points you to verified doctors near you — all in seconds.
+        </p>
+        <div class="hero-actions">
+          <a href="/chatbot" class="ha-btn"><i class="fas fa-robot"></i> Start a chat</a>
+          <a href="/doctors" class="ha-btn ha-btn--ghost"><i class="fas fa-user-doctor"></i> Find doctors</a>
+          <a href="/analytics" class="ha-btn ha-btn--ghost"><i class="fas fa-chart-line"></i> Analytics</a>
+        </div>
+        <div class="feature-badges">
+          <span class="ha-chip ha-chip--accent"><i class="fas fa-brain"></i> NLP symptom recognition</span>
+          <span class="ha-chip ha-chip--info"><i class="fas fa-language"></i> 3 languages</span>
+          <span class="ha-chip ha-chip--violet"><i class="fas fa-shield-halved"></i> Safety filter</span>
+          <span class="ha-chip ha-chip--rose"><i class="fas fa-heart-pulse"></i> Risk assessment</span>
+        </div>
+      </div>
+
+      <div class="ha-card hero-side ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-bolt"></i> Quick actions</h2>
+        <a href="/doctors/recommend" class="info-row" style="text-decoration:none;color:inherit;">
+          <span class="ic"><i class="fas fa-stethoscope"></i></span>
+          <div><strong>Recommend a specialist</strong><br><small style="color:var(--ha-text-mute)">Type your symptoms; we match you to the right doctor.</small></div>
+        </a>
+        <a href="/doctors" class="info-row" style="text-decoration:none;color:inherit;">
+          <span class="ic"><i class="fas fa-location-crosshairs"></i></span>
+          <div><strong>Doctors near you</strong><br><small style="color:var(--ha-text-mute)">Geo-located list and map with ratings &amp; fees.</small></div>
+        </a>
+        <a href="/know_more" class="info-row" style="text-decoration:none;color:inherit;">
+          <span class="ic"><i class="fas fa-book-medical"></i></span>
+          <div><strong>Browse health topics</strong><br><small style="color:var(--ha-text-mute)">Curated knowledge base, tips and risk levels.</small></div>
+        </a>
+        <a href="/analytics" class="info-row" style="text-decoration:none;color:inherit;">
+          <span class="ic"><i class="fas fa-chart-pie"></i></span>
+          <div><strong>Health trends</strong><br><small style="color:var(--ha-text-mute)">Embedded charts of platform-wide activity.</small></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="ha-stat ha-fade-up"><div class="ha-stat__icon"><i class="fas fa-user-doctor"></i></div><div><div class="ha-stat__num" id="statDoctors" data-counter="0">0</div><div class="ha-stat__label">Doctors listed</div></div></div>
+      <div class="ha-stat tone-info ha-fade-up" data-delay="1"><div class="ha-stat__icon"><i class="fas fa-book-medical"></i></div><div><div class="ha-stat__num" id="statDiseases" data-counter="0">0</div><div class="ha-stat__label">Health topics</div></div></div>
+      <div class="ha-stat tone-violet ha-fade-up" data-delay="2"><div class="ha-stat__icon"><i class="fas fa-city"></i></div><div><div class="ha-stat__num" id="statCities" data-counter="0">0</div><div class="ha-stat__label">Cities covered</div></div></div>
+      <div class="ha-stat tone-amber ha-fade-up" data-delay="3"><div class="ha-stat__icon"><i class="fas fa-bolt"></i></div><div><div class="ha-stat__num"><span data-counter="1200" data-suffix="ms">0</span></div><div class="ha-stat__label">Avg response</div></div></div>
+    </section>
+
+    <section class="features-grid">
+      <a href="/chatbot" class="ha-card feature-card is-interactive ha-fade-up" style="text-decoration:none;color:inherit;">
+        <div class="icon-bubble"><i class="fas fa-robot"></i></div>
+        <h3>Conversational AI</h3>
+        <p>Streamed Gemini-powered responses with a knowledge-base fallback for offline reliability.</p>
+        <i class="fas fa-arrow-right arrow"></i>
+      </a>
+      <a href="/doctors" class="ha-card feature-card is-interactive ha-fade-up" data-delay="1" style="text-decoration:none;color:inherit;">
+        <div class="icon-bubble"><i class="fas fa-user-doctor"></i></div>
+        <h3>Doctor directory</h3>
+        <p>Verified profiles across cities — search by specialty, rating, distance and availability.</p>
+        <i class="fas fa-arrow-right arrow"></i>
+      </a>
+      <a href="/doctors/recommend" class="ha-card feature-card is-interactive ha-fade-up" data-delay="2" style="text-decoration:none;color:inherit;">
+        <div class="icon-bubble"><i class="fas fa-bullseye"></i></div>
+        <h3>Smart recommendations</h3>
+        <p>Disease → specialty mapping suggests the right type of doctor for your condition.</p>
+        <i class="fas fa-arrow-right arrow"></i>
+      </a>
+      <a href="/analytics" class="ha-card feature-card is-interactive ha-fade-up" data-delay="3" style="text-decoration:none;color:inherit;">
+        <div class="icon-bubble"><i class="fas fa-chart-line"></i></div>
+        <h3>Analytics &amp; trends</h3>
+        <p>Embedded charts on chat activity, symptom trends and doctor coverage — at a glance.</p>
+        <i class="fas fa-arrow-right arrow"></i>
+      </a>
+      <a href="/know_more" class="ha-card feature-card is-interactive ha-fade-up" data-delay="4" style="text-decoration:none;color:inherit;">
+        <div class="icon-bubble"><i class="fas fa-shield-virus"></i></div>
+        <h3>Risk levels</h3>
+        <p>Each condition is tagged Low/Medium/High risk with actionable next-step recovery tips.</p>
+        <i class="fas fa-arrow-right arrow"></i>
+      </a>
+      <a href="/contact" class="ha-card feature-card is-interactive ha-fade-up" data-delay="5" style="text-decoration:none;color:inherit;">
+        <div class="icon-bubble"><i class="fas fa-envelope-open-text"></i></div>
+        <h3>Get in touch</h3>
+        <p>Questions, feedback, or partnership requests — we'd love to hear from you.</p>
+        <i class="fas fa-arrow-right arrow"></i>
+      </a>
+    </section>
+
+    <section class="qa-grid">
+      <div class="ha-card ha-fade-up">
+        <h2 class="ha-card__title"><i class="fas fa-comment-medical"></i> Try a quick chat</h2>
+        <p>Tap any common symptom to start an instant conversation:</p>
+        <div class="quick-symptoms">
+          <a href="/chatbot?msg=I+have+high+fever+with+body+aches"><i class="fas fa-thermometer-half"></i> Fever &amp; body aches</a>
+          <a href="/chatbot?msg=I+have+a+persistent+cough+and+sore+throat"><i class="fas fa-lungs"></i> Cough &amp; cold</a>
+          <a href="/chatbot?msg=I+have+stomach+pain+and+nausea"><i class="fas fa-utensils"></i> Stomach upset</a>
+          <a href="/chatbot?msg=I+have+a+throbbing+headache"><i class="fas fa-brain"></i> Headache</a>
+          <a href="/chatbot?msg=I+feel+shortness+of+breath"><i class="fas fa-lungs-virus"></i> Breathing</a>
+        </div>
+      </div>
+      <div class="ha-card ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-circle-info"></i> Did you know?</h2>
+        <ul style="list-style:none;padding:0;margin:0;display:grid;gap:.6rem;color:var(--ha-text-soft);font-size:.92rem;">
+          <li><i class="fas fa-check" style="color:var(--ha-accent);margin-right:.4rem"></i> HealthAware doesn't replace a doctor — it helps you decide when to see one.</li>
+          <li><i class="fas fa-check" style="color:var(--ha-accent);margin-right:.4rem"></i> Conversations are saved only to your account. Clear them anytime from the chatbot.</li>
+          <li><i class="fas fa-check" style="color:var(--ha-accent);margin-right:.4rem"></i> Doctor profiles include hospital, fees, languages and verified availability.</li>
+          <li><i class="fas fa-check" style="color:var(--ha-accent);margin-right:.4rem"></i> Share your location for accurate nearby results — your coordinates stay on the device.</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="ha-container ha-footer">
+    <i class="fas fa-shield-heart"></i> HealthAware — for public-health awareness only. For emergencies, call your local emergency number.
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (async function () {
+      try {
+        const [doc, dis] = await Promise.all([
+          HA.api.get('/api/doctors/?limit=1'),
+          HA.api.get('/api/diseases/'),
+        ]);
+        const docCount = (doc.data.items || []).length ? null : 0;
+        const cities = (doc.data && doc.data.cities) || [];
+        // Fetch a wider list to get an accurate count
+        const all = await HA.api.get('/api/doctors/?limit=300');
+        const total = (all.data && all.data.items || []).length;
+        document.getElementById('statDoctors').dataset.counter = total;
+        document.getElementById('statDoctors').textContent = total.toLocaleString();
+        document.getElementById('statDiseases').dataset.counter = (dis.data.items || []).length;
+        document.getElementById('statDiseases').textContent = (dis.data.items || []).length.toLocaleString();
+        document.getElementById('statCities').dataset.counter = cities.length;
+        document.getElementById('statCities').textContent = cities.length;
+      } catch (_) { /* no-op */ }
+    })();
+  </script>
+</body>
+</html>

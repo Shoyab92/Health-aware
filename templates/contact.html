@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Contact | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .contact-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.4rem; margin: 1.4rem 0; }
+    @media (max-width: 980px) { .contact-grid { grid-template-columns: 1fr; } }
+    .contact-card { padding: 1.6rem; }
+    .info-row {
+      display: flex; align-items: center; gap: 0.85rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: var(--r-md);
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      transition: border-color .2s;
+      margin-top: 0.5rem;
+    }
+    .info-row:hover { border-color: var(--ha-accent); }
+    .info-row .ic {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .info-row .body { color: var(--ha-text-soft); font-size: .9rem; }
+    .social-row { display: flex; gap: 0.6rem; margin-top: 0.8rem; }
+    .social-row a {
+      width: 42px; height: 42px;
+      display: grid; place-items: center;
+      background: var(--ha-surface); border: 1px solid var(--ha-border-2);
+      border-radius: 12px; color: var(--ha-text-soft);
+      transition: all .2s var(--ease);
+    }
+    .social-row a:hover { color: var(--ha-text); background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent)); border-color: transparent; }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+  {% set active = 'contact' %}
+
+  <main class="ha-container">
+    <section class="ha-fade-up" style="margin-top: 1rem;">
+      <span class="ha-chip ha-chip--accent"><i class="fas fa-envelope-open-text"></i> Get in touch</span>
+      <h1 style="margin-top:.6rem;">We'd love to hear from you</h1>
+      <p style="max-width: 640px;">
+        Questions, feedback, bug reports, partnership requests — drop a message and we'll get back within 24–48 hours.
+      </p>
+    </section>
+
+    <section class="contact-grid">
+      <div class="ha-card contact-card ha-fade-up">
+        <h2 class="ha-card__title"><i class="fas fa-paper-plane"></i> Send a message</h2>
+        <form id="contactForm" class="ha-stack" style="gap: 0.85rem; margin-top: .4rem;">
+          <div class="ha-field">
+            <label class="ha-label" for="cName">Your name</label>
+            <input id="cName" name="name" class="ha-input" placeholder="Jane Doe" required />
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="cEmail">Email</label>
+            <input id="cEmail" name="email" type="email" class="ha-input" placeholder="you@example.com" required />
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="cMessage">Message</label>
+            <textarea id="cMessage" name="message" class="ha-textarea" placeholder="What can we help you with?" required></textarea>
+          </div>
+          <button type="submit" class="ha-btn"><i class="fas fa-paper-plane"></i> Send message</button>
+          <p style="font-size:.8rem; color: var(--ha-text-mute);">We respond within 24–48 hours. Your details stay private.</p>
+        </form>
+      </div>
+
+      <div class="ha-card contact-card ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-address-card"></i> Contact details</h2>
+        <div class="info-row"><div class="ic"><i class="fas fa-location-dot"></i></div><div class="body"><strong style="color:var(--ha-text)">HealthAware HQ</strong><br>Bengaluru, India</div></div>
+        <div class="info-row"><div class="ic"><i class="fas fa-phone"></i></div><div class="body"><strong style="color:var(--ha-text)">Phone</strong><br>+91 80 1234 5678</div></div>
+        <div class="info-row"><div class="ic"><i class="fas fa-envelope"></i></div><div class="body"><strong style="color:var(--ha-text)">Email</strong><br>support@healthaware.ai</div></div>
+        <div class="info-row"><div class="ic"><i class="fas fa-clock"></i></div><div class="body"><strong style="color:var(--ha-text)">Hours</strong><br>Mon – Fri · 9:00 AM – 6:00 PM IST</div></div>
+
+        <h3 style="margin: 1.2rem 0 .4rem; color: var(--ha-text-mute); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em;">Find us online</h3>
+        <div class="social-row">
+          <a href="#" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
+          <a href="#" aria-label="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
+          <a href="#" aria-label="GitHub"><i class="fab fa-github"></i></a>
+          <a href="#" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+        </div>
+
+        <div class="ha-banner success" style="margin-top: 1.2rem;">
+          <i class="fas fa-shield-heart"></i> Your messages are encrypted in transit. We never sell your information.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ha-container ha-footer">
+    <i class="fas fa-shield-heart"></i> HealthAware — for public-health awareness only.
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (function () {
+      const form = document.getElementById('contactForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = form.querySelector('button[type=submit]');
+        const data = {
+          name: form.elements.name.value.trim(),
+          email: form.elements.email.value.trim(),
+          message: form.elements.message.value.trim(),
+        };
+        if (!data.name || !data.email || !data.message) { HA.toast.error('Please fill in all fields.'); return; }
+        const original = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = '<span class="ha-spinner"></span> Sending…';
+        try {
+          await HA.api.post('/api/contact/', data);
+          HA.toast.success("Thanks — we'll get back to you soon!");
+          form.reset();
+        } catch (err) {
+          const msg = err.errors ? Object.values(err.errors).join(' ') : err.message;
+          HA.toast.error(msg || 'Could not send message');
+        } finally {
+          button.disabled = false;
+          button.innerHTML = original;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{# Shared top navigation. Pass `active` to highlight the current item. #}
+<nav class="ha-nav ha-fade-in" aria-label="Primary">
+  <a href="/home" class="ha-nav__brand">
+    <span class="logo-bubble"><i class="fas fa-heart-pulse"></i></span>
+    <span>HealthAware</span>
+  </a>
+
+  <button class="ha-nav__toggle" type="button" data-nav-toggle aria-label="Toggle menu">
+    <i class="fas fa-bars"></i>
+  </button>
+
+  <div class="ha-nav__links" data-nav-links>
+    <a href="/home"      class="{% if active == 'home' %}is-active{% endif %}"><i class="fas fa-house-medical"></i> Home</a>
+    <a href="/chatbot"   class="{% if active == 'chatbot' %}is-active{% endif %}"><i class="fas fa-robot"></i> Chatbot</a>
+    <a href="/doctors"   class="{% if active == 'doctors' %}is-active{% endif %}"><i class="fas fa-user-doctor"></i> Doctors</a>
+    <a href="/analytics" class="{% if active == 'analytics' %}is-active{% endif %}"><i class="fas fa-chart-line"></i> Analytics</a>
+    <a href="/know_more" class="{% if active == 'know_more' %}is-active{% endif %}"><i class="fas fa-book-medical"></i> Know More</a>
+    <a href="/about"     class="{% if active == 'about' %}is-active{% endif %}"><i class="fas fa-circle-info"></i> About</a>
+    <a href="/contact"   class="{% if active == 'contact' %}is-active{% endif %}"><i class="fas fa-envelope"></i> Contact</a>
+    <a href="/admin"     class="{% if active == 'admin' %}is-active{% endif %}" data-admin-only style="display:none"><i class="fas fa-shield-halved"></i> Admin</a>
+    <a href="#" data-logout><i class="fas fa-arrow-right-from-bracket"></i> Logout</a>
+  </div>
+</nav>

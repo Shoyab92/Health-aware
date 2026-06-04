@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Doctor recommendations | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .recommend-shell { padding-bottom: 3rem; }
+    .recommend-hero { padding: 2rem 1.8rem; position: relative; overflow: hidden; }
+    .recommend-hero h1 { font-size: clamp(1.8rem, 3vw, 2.4rem); }
+
+    .input-wrap {
+      display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: center;
+      margin-top: 1.1rem;
+    }
+    .symptom-input {
+      flex: 1; min-width: 260px;
+      background: rgba(10, 22, 36, 0.6);
+      border: 1px solid var(--ha-border-2);
+      border-radius: 999px;
+      padding: 0.95rem 1.2rem;
+      color: var(--ha-text); font: inherit;
+    }
+    .symptom-input:focus { outline: none; border-color: var(--ha-accent); box-shadow: var(--ring-accent); }
+
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.1rem; }
+    .preset-chips button {
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border-2);
+      color: var(--ha-text-soft);
+      padding: 0.5rem 0.95rem; border-radius: 999px;
+      font: inherit; font-size: 0.85rem; cursor: pointer;
+      transition: all .2s var(--ease);
+    }
+    .preset-chips button:hover { border-color: var(--ha-accent); color: var(--ha-text); }
+
+    .disease-grid { display: grid; gap: 0.85rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .disease-card {
+      cursor: pointer;
+      padding: 1rem 1.1rem;
+      border-radius: var(--r-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border: 1px solid var(--ha-border);
+      transition: transform .2s var(--ease), border-color .2s;
+      display: flex; flex-direction: column; gap: .4rem;
+    }
+    .disease-card:hover, .disease-card.is-active { border-color: var(--ha-accent); transform: translateY(-2px); }
+    .disease-card.is-active { box-shadow: 0 0 0 2px rgba(111,230,176,0.35); }
+    .disease-card h3 { font-size: 1rem; }
+    .disease-card .meta { color: var(--ha-text-mute); font-size: .8rem; }
+
+    .recommendation-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 1.4rem;
+      margin-top: 1.4rem;
+    }
+    @media (max-width: 980px) { .recommendation-grid { grid-template-columns: 1fr; } }
+
+    .doctor-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border: 1px solid var(--ha-border);
+      border-radius: var(--r-lg);
+      padding: 1.1rem;
+      transition: transform .25s var(--ease), border-color .25s;
+    }
+    .doctor-card:hover { transform: translateY(-2px); border-color: var(--ha-accent); }
+    .dc-head { display: flex; gap: .9rem; align-items: center; }
+    .dc-avatar {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; display: grid; place-items: center; font-weight: 800;
+    }
+    .dc-rating {
+      margin-left: auto;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      background: rgba(251,191,36,0.15);
+      border: 1px solid rgba(251,191,36,0.4);
+      color: #ffe6a8; padding: 0.22rem 0.55rem; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .dc-rows { margin-top: 0.65rem; display: grid; gap: .35rem; color: var(--ha-text-soft); font-size: .85rem; }
+    .dc-rows i { color: var(--ha-accent); width: 16px; }
+    .dc-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+
+  <main class="ha-container recommend-shell">
+    <section class="ha-card recommend-hero ha-fade-up">
+      <span class="ha-blob"></span>
+      <span class="ha-chip ha-chip--accent" style="position:relative;z-index:1"><i class="fas fa-brain"></i> Smart recommendation</span>
+      <h1 style="position:relative;z-index:1; margin-top: .6rem;">Tell us your symptoms — we'll suggest the right specialist.</h1>
+      <p style="position:relative;z-index:1;">
+        Pick a disease from the list, or describe what you're feeling. We map symptoms to specialties and recommend top-rated doctors.
+      </p>
+      <div class="input-wrap" style="position:relative;z-index:1;">
+        <input id="symptomBox" class="symptom-input" placeholder="e.g. 'persistent cough and chest pain' or 'frequent headache with nausea'…" />
+        <button id="askBtn" class="ha-btn"><i class="fas fa-stethoscope"></i> Suggest doctors</button>
+      </div>
+      <div class="preset-chips" id="presetChips">
+        <button data-preset="fever cough sore throat">🤒 Fever + Cough</button>
+        <button data-preset="severe headache with light sensitivity">🧠 Migraine</button>
+        <button data-preset="stomach pain vomiting diarrhea">🥴 Stomach upset</button>
+        <button data-preset="chest pain shortness of breath">❤️ Chest pain</button>
+        <button data-preset="acne pigmentation skin rash">🧴 Skin issues</button>
+        <button data-preset="anxiety insomnia stress">😟 Anxiety / stress</button>
+      </div>
+    </section>
+
+    <section style="margin-top: 1.6rem;" class="ha-fade-up" data-delay="2">
+      <h2 class="ha-card__title" style="margin-bottom: .9rem;"><i class="fas fa-book-medical"></i> Common health conditions</h2>
+      <div class="disease-grid" id="diseaseGrid">
+        <div class="disease-card"><div class="ha-skeleton lg"></div><div class="ha-skeleton" style="margin-top:.4rem"></div></div>
+        <div class="disease-card"><div class="ha-skeleton lg"></div><div class="ha-skeleton" style="margin-top:.4rem"></div></div>
+        <div class="disease-card"><div class="ha-skeleton lg"></div><div class="ha-skeleton" style="margin-top:.4rem"></div></div>
+      </div>
+    </section>
+
+    <section id="resultsSection" style="margin-top: 1.6rem; display:none;">
+      <div class="ha-card ha-fade-up">
+        <h2 class="ha-card__title"><i class="fas fa-bullseye"></i> Recommendation</h2>
+        <div id="resultMeta" style="color:var(--ha-text-soft);"></div>
+        <div class="pill-row" id="specialtyPills" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem;"></div>
+      </div>
+
+      <div style="margin-top: 1rem;">
+        <h2 class="ha-card__title" style="margin-bottom: .9rem;"><i class="fas fa-user-doctor"></i> Suggested doctors</h2>
+        <div class="disease-grid" id="recommendedDoctors"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (function () {
+      const grid = document.getElementById('diseaseGrid');
+      const symptomBox = document.getElementById('symptomBox');
+      const askBtn = document.getElementById('askBtn');
+      const resultsSection = document.getElementById('resultsSection');
+      const recommendedDoctors = document.getElementById('recommendedDoctors');
+      const resultMeta = document.getElementById('resultMeta');
+      const specialtyPills = document.getElementById('specialtyPills');
+
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+      function initials(name) { return (name || '').replace('Dr.', '').trim().split(/\s+/).map(w => w[0]).slice(0,2).join('').toUpperCase(); }
+
+      function riskChip(risk) {
+        const cls = ({Low:'ha-chip--low', Medium:'ha-chip--med', High:'ha-chip--high'})[risk] || '';
+        return `<span class="ha-chip ${cls}"><i class="fas fa-shield-heart"></i> ${esc(risk || 'Unknown')}</span>`;
+      }
+
+      function diseaseCard(d) {
+        return `<div class="disease-card" data-id="${d.id}">
+          <h3>${esc(d.name)}</h3>
+          <div class="meta">${esc((d.category || 'General')) }</div>
+          <div>${riskChip(d.risk)}</div>
+        </div>`;
+      }
+
+      function doctorMini(d) {
+        return `<div class="doctor-card">
+          <div class="dc-head">
+            <div class="dc-avatar">${esc(initials(d.name))}</div>
+            <div>
+              <div style="font-weight:700">${esc(d.name)}</div>
+              <div style="color:var(--ha-accent);font-size:.82rem;font-weight:600;">${esc(d.specialty)}</div>
+            </div>
+            <span class="dc-rating"><i class="fas fa-star"></i> ${Number(d.rating || 0).toFixed(1)}</span>
+          </div>
+          <div class="dc-rows">
+            <div><i class="fas fa-hospital"></i> ${esc(d.hospital || '—')}</div>
+            <div><i class="fas fa-location-dot"></i> ${esc(d.city || '—')}</div>
+            <div><i class="fas fa-clock"></i> ${esc(d.availability || 'By appointment')}</div>
+          </div>
+          <div class="dc-foot">
+            <div style="font-weight:700">₹ ${Number(d.consultation_fee || 0).toLocaleString('en-IN')}</div>
+            <a class="ha-btn ha-btn--sm" href="/doctors/${d.id}">View</a>
+          </div>
+        </div>`;
+      }
+
+      async function loadDiseases() {
+        try {
+          const res = await HA.api.get('/api/diseases/');
+          const items = (res.data && res.data.items) || [];
+          if (!items.length) { grid.innerHTML = '<div class="ha-empty">No diseases yet.</div>'; return; }
+          grid.innerHTML = items.map(diseaseCard).join('');
+          grid.querySelectorAll('.disease-card').forEach((el) => {
+            el.addEventListener('click', () => {
+              document.querySelectorAll('.disease-card').forEach((x) => x.classList.remove('is-active'));
+              el.classList.add('is-active');
+              recommendByDisease(el.dataset.id, items.find((x) => x.id === el.dataset.id));
+            });
+          });
+        } catch (err) {
+          grid.innerHTML = `<div class="ha-banner error">${esc(err.message)}</div>`;
+        }
+      }
+
+      async function recommendByDisease(diseaseId, disease) {
+        try {
+          const res = await HA.api.get('/api/doctors/recommend?disease_id=' + encodeURIComponent(diseaseId));
+          renderResult(res.data, disease);
+        } catch (err) {
+          HA.toast.error(err.message || 'Recommendation failed');
+        }
+      }
+
+      async function recommendBySymptoms(text) {
+        if (!text.trim()) return;
+        askBtn.disabled = true;
+        try {
+          const res = await HA.api.post('/api/doctors/recommend', { symptoms: text });
+          renderResult({ ...res.data, _symptoms: text }, null);
+        } catch (err) {
+          HA.toast.error(err.message || 'Could not get recommendations');
+        } finally {
+          askBtn.disabled = false;
+        }
+      }
+
+      function renderResult(data, disease) {
+        resultsSection.style.display = 'block';
+        const specs = (data && data.specialties) || [];
+        const docs = (data && data.doctors) || [];
+        if (disease) {
+          resultMeta.innerHTML = `For <strong>${esc(disease.name)}</strong> — typical care from:`;
+        } else if (data && data._symptoms) {
+          resultMeta.innerHTML = `Based on <em>"${esc(data._symptoms)}"</em>, the most relevant specialties:`;
+        } else {
+          resultMeta.innerHTML = `Recommended specialties:`;
+        }
+        specialtyPills.innerHTML = specs.map((s) => `<span class="ha-chip ha-chip--accent"><i class="fas fa-user-doctor"></i> ${esc(s)}</span>`).join('');
+        recommendedDoctors.innerHTML = docs.length
+          ? docs.map(doctorMini).join('')
+          : '<div class="ha-empty">No doctors yet for these specialties. Add some from the admin panel.</div>';
+        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // Presets and free-text
+      document.querySelectorAll('#presetChips button').forEach((b) => {
+        b.addEventListener('click', () => {
+          symptomBox.value = b.dataset.preset;
+          recommendBySymptoms(b.dataset.preset);
+        });
+      });
+      askBtn.addEventListener('click', () => recommendBySymptoms(symptomBox.value));
+      symptomBox.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') recommendBySymptoms(symptomBox.value);
+      });
+
+      loadDiseases();
+    })();
+  </script>
+</body>
+</html>

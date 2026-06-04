@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HealthAware AI Chatbot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    body { overflow: hidden; height: 100vh; }
+    .chat-shell {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 1rem;
+      height: calc(100vh - 64px);
+      padding: 1rem clamp(1rem, 3vw, 1.6rem);
+    }
+    @media (max-width: 880px) {
+      .chat-shell { grid-template-columns: 1fr; height: auto; min-height: calc(100vh - 64px); }
+    }
+
+    .side {
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid var(--ha-border);
+      border-radius: var(--r-lg);
+      padding: 1rem;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 0.85rem;
+    }
+    .side h3 {
+      font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--ha-text-mute); margin-top: 0.4rem;
+    }
+    .history-list { display: flex; flex-direction: column; gap: 0.45rem; }
+    .history-item {
+      cursor: pointer;
+      padding: 0.6rem 0.8rem;
+      border-radius: var(--r-md);
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      font-size: 0.82rem;
+      color: var(--ha-text-soft);
+      transition: all .2s var(--ease);
+    }
+    .history-item:hover { border-color: var(--ha-accent); transform: translateX(2px); }
+
+    .chat-main {
+      display: flex; flex-direction: column;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid var(--ha-border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .chat-top {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.9rem 1.2rem;
+      border-bottom: 1px solid var(--ha-border);
+      flex-wrap: wrap; gap: 0.6rem;
+    }
+    .chat-top h2 { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+    .chat-top h2 i { color: var(--ha-accent); }
+    .chat-top .meta { font-size: 0.8rem; color: var(--ha-text-mute); }
+
+    .quick-row {
+      display: flex; gap: 0.5rem; padding: 0.7rem 1.2rem;
+      overflow-x: auto; border-bottom: 1px solid var(--ha-border);
+      flex-wrap: wrap;
+    }
+    .quick-row button {
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border-2);
+      color: var(--ha-text-soft);
+      padding: 0.4rem 0.9rem; border-radius: 999px;
+      cursor: pointer; font-size: 0.82rem; font-weight: 500;
+      transition: all .2s var(--ease);
+      white-space: nowrap;
+    }
+    .quick-row button:hover { border-color: var(--ha-accent); color: var(--ha-text); }
+
+    .chat-box {
+      flex: 1; min-height: 0;
+      overflow-y: auto;
+      padding: 1.2rem 1.2rem;
+      display: flex; flex-direction: column; gap: 0.85rem;
+    }
+
+    .msg {
+      max-width: 84%;
+      padding: 0.85rem 1.1rem;
+      border-radius: 1.3rem;
+      line-height: 1.55;
+      font-size: 0.93rem;
+      animation: msgFadeIn .25s var(--ease-out);
+      position: relative;
+    }
+    @keyframes msgFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-primary-2));
+      color: #04211b;
+      border-bottom-right-radius: 0.35rem;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: rgba(15, 25, 38, 0.88);
+      border: 1px solid var(--ha-border);
+      color: var(--ha-text);
+      border-bottom-left-radius: 0.35rem;
+    }
+    .msg.bot strong { color: var(--ha-accent); }
+    .msg.bot code { background: rgba(255,255,255,0.06); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.85rem; }
+    .msg .avatar {
+      position: absolute; top: -10px; left: -10px;
+      width: 26px; height: 26px; border-radius: 50%;
+      display: grid; place-items: center;
+      font-size: 0.75rem;
+    }
+    .msg.user  .avatar { right: -10px; left: auto; background: var(--ha-accent); color: #04211b; }
+    .msg.bot   .avatar { background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent)); color: #04211b; }
+
+    .typing {
+      padding: 0.4rem 0.9rem;
+      margin: 0 1.2rem 0.5rem;
+      background: rgba(15, 25, 38, 0.8);
+      border: 1px solid var(--ha-border);
+      border-radius: 999px;
+      width: fit-content;
+      font-size: 0.78rem;
+      color: var(--ha-text-soft);
+      display: none;
+    }
+    .typing.active { display: inline-flex; align-items: center; gap: 0.45rem; }
+
+    .chat-input {
+      display: flex; gap: 0.6rem; align-items: center;
+      padding: 0.85rem 1.2rem 1.1rem;
+      border-top: 1px solid var(--ha-border);
+    }
+    .chat-input input {
+      flex: 1;
+      background: rgba(10, 22, 36, 0.6);
+      border: 1px solid var(--ha-border-2);
+      border-radius: 999px;
+      padding: 0.85rem 1.1rem;
+      color: var(--ha-text); font: inherit;
+    }
+    .chat-input input:focus { outline: none; border-color: var(--ha-accent); box-shadow: var(--ring-accent); }
+    .chat-input button.icon-btn {
+      width: 46px; height: 46px; border-radius: 999px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; border: none; cursor: pointer; font-size: 1.05rem;
+      display: grid; place-items: center;
+      transition: transform .15s var(--ease), filter .2s;
+    }
+    .chat-input button.icon-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    .chat-input button.icon-btn.mic { background: var(--ha-surface); color: var(--ha-text); border: 1px solid var(--ha-border-2); }
+
+    select.chat-sel {
+      background: rgba(10, 22, 36, 0.6);
+      border: 1px solid var(--ha-border-2);
+      color: var(--ha-text);
+      padding: 0.45rem 0.8rem; border-radius: 999px;
+      font: inherit; font-size: 0.85rem;
+    }
+
+    .clear-btn {
+      background: rgba(239,68,68,0.10);
+      color: #ffd0d0;
+      border: 1px solid rgba(239,68,68,0.35);
+      padding: 0.45rem 0.8rem; border-radius: 999px;
+      cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    .clear-btn:hover { background: rgba(239,68,68,0.18); }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.35rem 0.8rem; border-radius: 999px; font-size: 0.78rem;
+      background: var(--ha-surface); border: 1px solid var(--ha-border);
+    }
+    .status-pill.ai-on   { background: rgba(34,197,94,0.10); color: #c4ffd2; border-color: rgba(34,197,94,0.4); }
+    .status-pill.ai-off  { background: rgba(245,158,11,0.10); color: #ffe2b0; border-color: rgba(245,158,11,0.4); }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+
+  <div class="chat-shell">
+    <aside class="side ha-fade-up">
+      <div>
+        <span class="ha-chip ha-chip--accent"><i class="fas fa-robot"></i> AI mode</span>
+        <h2 style="font-size:1.1rem;margin-top:.6rem;">Hello, <span data-user-name>{{ user_name or 'Friend' }}</span></h2>
+        <p style="font-size:.85rem;color:var(--ha-text-soft);margin-top:.3rem;">
+          Describe your symptoms; I'll suggest possible conditions, risk and next steps.
+        </p>
+      </div>
+
+      <div id="aiStatus" class="status-pill"><i class="fas fa-spinner fa-spin"></i> Checking AI status…</div>
+
+      <h3><i class="fas fa-clock-rotate-left"></i> Recent chats</h3>
+      <div class="history-list" id="historyList">
+        <div class="ha-skeleton"></div>
+        <div class="ha-skeleton" style="margin-top:.4rem"></div>
+        <div class="ha-skeleton" style="margin-top:.4rem"></div>
+      </div>
+      <button id="clearHistoryBtn" class="clear-btn" style="display:none;margin-top:.6rem;"><i class="fas fa-trash"></i> Clear history</button>
+
+      <h3 style="margin-top:.5rem;"><i class="fas fa-link"></i> Useful links</h3>
+      <a class="history-item" href="/doctors/recommend"><i class="fas fa-stethoscope"></i> Recommend a doctor</a>
+      <a class="history-item" href="/doctors"><i class="fas fa-user-doctor"></i> Find nearby doctors</a>
+      <a class="history-item" href="/know_more"><i class="fas fa-book-medical"></i> Health knowledge</a>
+    </aside>
+
+    <main class="chat-main ha-fade-up" data-delay="1">
+      <div class="chat-top">
+        <div>
+          <h2><i class="fas fa-robot"></i> HealthAware AI Chatbot</h2>
+          <div class="meta">Powered by streaming AI · symptom analysis · risk assessment</div>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+          <select id="mode" class="chat-sel">
+            <option value="ai">🤖 AI mode</option>
+            <option value="rule">📚 Knowledge base</option>
+          </select>
+          <select id="language" class="chat-sel">
+            <option value="en">🇬🇧 English</option>
+            <option value="hi">🇮🇳 Hindi</option>
+            <option value="kn">🇮🇳 Kannada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="quick-row">
+        <button onclick="quickSymptom('I have high fever, body aches and chills')"><i class="fas fa-thermometer-half"></i> Fever &amp; pain</button>
+        <button onclick="quickSymptom('I have severe cough with phlegm and sore throat')"><i class="fas fa-lungs"></i> Cough &amp; cold</button>
+        <button onclick="quickSymptom('I have stomach pain, nausea and vomiting since yesterday')"><i class="fas fa-utensils"></i> Stomach pain</button>
+        <button onclick="quickSymptom('I have throbbing headache and light sensitivity')"><i class="fas fa-brain"></i> Headache</button>
+        <button onclick="quickSymptom('I feel shortness of breath and chest tightness')"><i class="fas fa-lungs-virus"></i> Breathing</button>
+        <button onclick="quickSymptom('I have skin rash and itching for a week')"><i class="fas fa-hand-dots"></i> Skin issue</button>
+      </div>
+
+      <div class="chat-box" id="chatBox">
+        <div class="msg bot">
+          <span class="avatar"><i class="fas fa-robot"></i></span>
+          👋 <strong>Hi! I'm HealthAware AI.</strong><br><br>
+          Describe your symptoms naturally — I'll analyse possible conditions, risk level, and next steps.<br><br>
+          <em>For medical emergencies, contact your doctor immediately.</em>
+        </div>
+      </div>
+
+      <div class="typing" id="typing">
+        <span class="ha-typing-dots"><span></span><span></span><span></span></span>
+        <span id="typingLabel">Analysing your symptoms…</span>
+      </div>
+
+      <div class="chat-input">
+        <button class="icon-btn mic" onclick="startVoice()" title="Voice input"><i class="fas fa-microphone"></i></button>
+        <input id="message" type="text" placeholder="Describe your symptoms (e.g. 'I have fever and headache for 2 days')…" onkeypress="handleKey(event)" />
+        <button class="icon-btn" onclick="sendMessage()" title="Send"><i class="fas fa-paper-plane"></i></button>
+      </div>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    const chatBox = document.getElementById('chatBox');
+    const typingDiv = document.getElementById('typing');
+    const typingLabel = document.getElementById('typingLabel');
+    const messageInput = document.getElementById('message');
+    const languageSelect = document.getElementById('language');
+    const modeSelect = document.getElementById('mode');
+    const sendBtn = document.querySelector('.chat-input button:last-child');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const aiStatus = document.getElementById('aiStatus');
+
+    let pending = false;
+    let historyItems = [];
+
+    const TYPING_LABEL = {
+      en: 'Analysing your symptoms…',
+      hi: 'आपके लक्षणों का विश्लेषण कर रहा है…',
+      kn: 'ನಿಮ್ಮ ರೋಗಲಕ್ಷಣಗಳನ್ನು ವಿಶ್ಲೇಷಿಸುತ್ತಿದೆ…',
+    };
+    const getLang = () => languageSelect.value;
+    const getMode = () => modeSelect.value;
+
+    function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+    function renderMarkdown(text) {
+      return escapeHtml(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/`(.+?)`/g, '<code>$1</code>')
+        .replace(/\n/g, '<br>');
+    }
+    function scrollToBottom() { chatBox.scrollTop = chatBox.scrollHeight; }
+
+    function appendUser(text) {
+      const div = document.createElement('div');
+      div.className = 'msg user';
+      div.innerHTML = `<span class="avatar"><i class="fas fa-user"></i></span>${escapeHtml(text)}`;
+      chatBox.appendChild(div); scrollToBottom();
+    }
+    function appendBot(text) {
+      const div = document.createElement('div');
+      div.className = 'msg bot';
+      div.innerHTML = `<span class="avatar"><i class="fas fa-robot"></i></span><span class="bot-content">${renderMarkdown(text)}</span>`;
+      chatBox.appendChild(div); scrollToBottom();
+      return div;
+    }
+
+    function setBusy(busy) {
+      pending = busy;
+      sendBtn.disabled = busy;
+      messageInput.disabled = busy;
+      typingLabel.textContent = TYPING_LABEL[getLang()] || TYPING_LABEL.en;
+      typingDiv.classList.toggle('active', busy);
+    }
+
+    async function showStatus() {
+      try {
+        const res = await HA.api.get('/api/chat/status');
+        const on = !!(res && res.data && res.data.ai_enabled);
+        aiStatus.classList.remove('ai-on', 'ai-off');
+        aiStatus.classList.add(on ? 'ai-on' : 'ai-off');
+        aiStatus.innerHTML = on
+          ? '<i class="fas fa-circle-check"></i> AI mode active (Gemini)'
+          : '<i class="fas fa-circle-exclamation"></i> Using knowledge base (no key)';
+      } catch (_) {}
+    }
+
+    function renderHistory() {
+      if (!historyItems.length) {
+        historyList.innerHTML = '<div class="ha-empty">No previous chats yet.</div>';
+        clearHistoryBtn.style.display = 'none';
+        return;
+      }
+      historyList.innerHTML = historyItems.slice(0, 12).map((item) => {
+        const preview = (item.user_msg || '').slice(0, 50);
+        return `<div class="history-item" data-id="${item.id}" title="${escapeHtml(item.user_msg)}">💬 ${escapeHtml(preview)}${item.user_msg.length > 50 ? '…' : ''}</div>`;
+      }).join('');
+      clearHistoryBtn.style.display = 'inline-flex';
+      historyList.querySelectorAll('.history-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = el.dataset.id;
+          const item = historyItems.find((h) => h.id === id);
+          if (item) { appendUser(item.user_msg); appendBot(item.bot_msg || ''); }
+        });
+      });
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await HA.api.get('/api/chat/history');
+        historyItems = (res.data && res.data.items) || [];
+        renderHistory();
+      } catch (_) { historyList.innerHTML = '<div class="ha-empty">Could not load history.</div>'; }
+    }
+
+    async function clearHistory() {
+      if (!confirm('Clear all your chat history?')) return;
+      try {
+        await HA.api.del('/api/chat/history');
+        historyItems = []; renderHistory();
+        HA.toast.success('History cleared');
+      } catch (err) { HA.toast.error(err.message || 'Could not clear history'); }
+    }
+
+    async function streamReply(userMsg) {
+      const language = getLang();
+      const mode = getMode();
+      appendUser(userMsg);
+      const botEl = appendBot('');
+      const contentEl = botEl.querySelector('.bot-content');
+      let buffer = '';
+      try {
+        const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+        const token = HA.auth.getToken();
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const res = await fetch('/api/chat/stream', {
+          method: 'POST', headers, credentials: 'same-origin',
+          body: JSON.stringify({ message: userMsg, language, mode }),
+        });
+        if (res.status === 401) { HA.auth.clear(); window.location.href = '/login'; return; }
+        if (!res.ok || !res.body) throw new Error(`Streaming failed (${res.status})`);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let pendingText = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          pendingText += decoder.decode(value, { stream: true });
+          const events = pendingText.split('\n\n');
+          pendingText = events.pop() || '';
+          for (const block of events) {
+            if (!block.trim()) continue;
+            const lines = block.split('\n');
+            let event = 'message';
+            let dataLines = [];
+            for (const line of lines) {
+              if (line.startsWith('event:')) event = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+            }
+            let data;
+            try { data = JSON.parse(dataLines.join('\n')); } catch (_) { data = dataLines.join('\n'); }
+            if (event === 'chunk') {
+              buffer += String(data || '');
+              contentEl.innerHTML = renderMarkdown(buffer);
+              scrollToBottom();
+            } else if (event === 'translated') {
+              buffer = String(data || '');
+              contentEl.innerHTML = renderMarkdown(buffer);
+              scrollToBottom();
+            } else if (event === 'done') {
+              if (data && data.reply) contentEl.innerHTML = renderMarkdown(data.reply);
+            } else if (event === 'error') {
+              HA.toast.error(typeof data === 'string' ? data : 'AI error');
+            }
+          }
+        }
+      } catch (err) {
+        HA.toast.error(err.message || 'Network error');
+        contentEl.innerHTML = renderMarkdown("⚠️ I couldn't reach the AI service. Please try again.");
+      } finally {
+        await loadHistory();
+      }
+    }
+
+    async function sendMessage() {
+      if (pending) return;
+      const userMsg = messageInput.value.trim();
+      if (!userMsg) return;
+      messageInput.value = '';
+      setBusy(true);
+      try { await streamReply(userMsg); }
+      finally { setBusy(false); messageInput.focus(); }
+    }
+
+    function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+
+    window.quickSymptom = function (text) { messageInput.value = text; sendMessage(); };
+
+    window.startVoice = function () {
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        HA.toast.warning('Voice input not supported in this browser.'); return;
+      }
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new Rec();
+      const langMap = { en: 'en-US', hi: 'hi-IN', kn: 'kn-IN' };
+      rec.lang = langMap[getLang()] || 'en-US';
+      rec.interimResults = false;
+      rec.start();
+      typingDiv.classList.add('active');
+      typingLabel.textContent = '🎙 Listening… speak clearly.';
+      rec.onresult = (e) => { messageInput.value = e.results[0][0].transcript; typingDiv.classList.remove('active'); sendMessage(); };
+      rec.onerror = () => { typingDiv.classList.remove('active'); HA.toast.error('Voice input failed.'); };
+      rec.onend = () => { typingDiv.classList.remove('active'); };
+    };
+
+    window.handleKey = handleKey;
+    window.sendMessage = sendMessage;
+
+    clearHistoryBtn.addEventListener('click', clearHistory);
+
+    // Allow ?msg= to prefill from home page quick links
+    const params = new URLSearchParams(location.search);
+    const prefill = params.get('msg');
+    if (prefill) {
+      messageInput.value = prefill;
+      setTimeout(() => sendMessage(), 200);
+    }
+
+    loadHistory();
+    showStatus();
+    setTimeout(scrollToBottom, 100);
+  </script>
+</body>
+</html>

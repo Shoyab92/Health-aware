@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sign in | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    body { display: grid; min-height: 100vh; grid-template-columns: 1.05fr 1fr; }
+    @media (max-width: 980px) { body { grid-template-columns: 1fr; } }
+
+    .auth-aside {
+      position: relative;
+      padding: clamp(2rem, 5vw, 4rem);
+      display: flex; flex-direction: column; justify-content: center; gap: 1.2rem;
+      overflow: hidden;
+      border-right: 1px solid var(--ha-border);
+    }
+    .auth-aside .ha-blob { width: 460px; height: 460px; top: -10%; left: -10%; opacity: 0.4; }
+    .auth-aside h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; position: relative; }
+    .auth-aside p { font-size: 1.05rem; max-width: 520px; position: relative; }
+    .feature-list {
+      display: grid; gap: 0.8rem; margin-top: 1.2rem; position: relative;
+    }
+    .feature-list .row {
+      display: flex; align-items: center; gap: 0.85rem;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      border-radius: var(--r-md);
+      padding: 0.7rem 0.9rem;
+    }
+    .feature-list .row .ic {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; display: grid; place-items: center;
+    }
+    .feature-list .row strong { color: var(--ha-text); font-size: .95rem; }
+    .feature-list .row small { color: var(--ha-text-mute); font-size: .8rem; }
+
+    .auth-main {
+      display: flex; align-items: center; justify-content: center;
+      padding: clamp(1.5rem, 4vw, 3rem);
+    }
+    .auth-card { width: 100%; max-width: 460px; padding: 2rem; }
+    .auth-brand {
+      display: inline-flex; align-items: center; gap: 0.6rem;
+      font-weight: 800; font-size: 1.1rem; color: var(--ha-text); margin-bottom: 1rem;
+    }
+    .auth-brand .logo-bubble {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b; display: grid; place-items: center;
+    }
+
+    .tab-row {
+      display: flex; gap: 4px;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      border-radius: 999px; padding: 4px;
+      margin-bottom: 1.4rem;
+    }
+    .tab-row button {
+      flex: 1; padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      border: none; background: transparent;
+      color: var(--ha-text-soft);
+      cursor: pointer; font-weight: 600; font-size: 0.9rem;
+      transition: all .2s var(--ease);
+    }
+    .tab-row button.is-active {
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b;
+    }
+
+    .auth-form { display: flex; flex-direction: column; gap: 0.8rem; }
+    .form-foot {
+      text-align: center; color: var(--ha-text-soft); font-size: .9rem; margin-top: 1rem;
+    }
+    .form-foot a { color: var(--ha-accent); cursor: pointer; }
+    .form-foot a:hover { text-decoration: underline; }
+
+    .demo-note {
+      margin-top: 1.2rem;
+      font-size: .78rem; color: var(--ha-text-mute);
+      background: var(--ha-surface); border: 1px dashed var(--ha-border-2);
+      padding: .7rem .8rem; border-radius: var(--r-md);
+      text-align: center;
+    }
+    .demo-note code { color: var(--ha-accent); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <aside class="auth-aside ha-fade-in">
+    <span class="ha-blob"></span>
+    <div class="auth-brand" style="position:relative;">
+      <span class="logo-bubble"><i class="fas fa-heart-pulse"></i></span>
+      <span>HealthAware</span>
+    </div>
+    <h1>Your AI health companion — anytime, anywhere.</h1>
+    <p>Analyse symptoms, get evidence-based guidance, find verified doctors near you, and track health trends in one clean dashboard.</p>
+    <div class="feature-list">
+      <div class="row"><div class="ic"><i class="fas fa-robot"></i></div><div><strong>AI symptom analysis</strong><br><small>Powered by streaming Gemini AI</small></div></div>
+      <div class="row"><div class="ic"><i class="fas fa-user-doctor"></i></div><div><strong>Find doctors near you</strong><br><small>Location-based with map &amp; ratings</small></div></div>
+      <div class="row"><div class="ic"><i class="fas fa-chart-line"></i></div><div><strong>Analytics dashboard</strong><br><small>Visualise health trends &amp; activity</small></div></div>
+    </div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="ha-card auth-card ha-fade-up">
+      <div class="auth-brand">
+        <span class="logo-bubble"><i class="fas fa-heart-pulse"></i></span>
+        <span>HealthAware</span>
+      </div>
+      <h2 style="font-size: 1.5rem;">Welcome back</h2>
+      <p style="margin: .2rem 0 1.2rem;">Sign in or create an account to continue.</p>
+
+      <div class="tab-row" role="tablist">
+        <button id="loginTab" class="is-active"><i class="fas fa-right-to-bracket"></i> Login</button>
+        <button id="signupTab"><i class="fas fa-user-plus"></i> Sign up</button>
+      </div>
+
+      <div id="messageBox" class="ha-banner" style="display:none"></div>
+
+      <form id="loginForm" class="auth-form">
+        <div class="ha-field">
+          <label class="ha-label" for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" class="ha-input" placeholder="you@example.com" required />
+        </div>
+        <div class="ha-field">
+          <label class="ha-label" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" class="ha-input" placeholder="••••••••" required />
+        </div>
+        <button class="ha-btn" type="submit"><i class="fas fa-right-to-bracket"></i> Sign in</button>
+        <div class="form-foot">New here? <a id="switchToSignup">Create an account</a></div>
+      </form>
+
+      <form id="signupForm" class="auth-form hidden">
+        <div class="ha-field">
+          <label class="ha-label" for="signupName">Full name</label>
+          <input id="signupName" type="text" class="ha-input" placeholder="Jane Doe" required />
+        </div>
+        <div class="ha-field">
+          <label class="ha-label" for="signupEmail">Email</label>
+          <input id="signupEmail" type="email" class="ha-input" placeholder="you@example.com" required />
+        </div>
+        <div class="ha-field">
+          <label class="ha-label" for="signupPassword">Password</label>
+          <input id="signupPassword" type="password" class="ha-input" placeholder="At least 4 characters" required />
+        </div>
+        <div class="ha-field">
+          <label class="ha-label" for="signupConfirmPassword">Confirm password</label>
+          <input id="signupConfirmPassword" type="password" class="ha-input" placeholder="Repeat the password" required />
+        </div>
+        <button class="ha-btn" type="submit"><i class="fas fa-user-plus"></i> Create account</button>
+        <div class="form-foot">Already have an account? <a id="switchToLogin">Sign in</a></div>
+      </form>
+
+      <div class="demo-note">
+        <i class="fas fa-circle-info"></i> Demo: <code>admin@gmail.com / admin123</code>
+      </div>
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (function () {
+      const messageBox = document.getElementById('messageBox');
+
+      function inlineMessage(text, kind = 'success') {
+        messageBox.textContent = text;
+        messageBox.className = 'ha-banner ' + (kind === 'error' ? 'error' : 'success');
+        messageBox.style.display = 'flex';
+        setTimeout(() => { messageBox.style.display = 'none'; }, 3500);
+      }
+
+      function setBusy(button, busy, busyLabel) {
+        if (!button) return;
+        if (busy) {
+          button.dataset.label = button.innerHTML;
+          button.innerHTML = `<span class="ha-spinner"></span> ${busyLabel}`;
+          button.disabled = true;
+        } else {
+          if (button.dataset.label) button.innerHTML = button.dataset.label;
+          button.disabled = false;
+        }
+      }
+
+      function persistAndRedirect(payload) {
+        HA.auth.setToken(payload.token);
+        HA.auth.setUser(payload.user);
+        const target = payload.user && payload.user.role === 'admin' ? '/admin' : '/home';
+        setTimeout(() => { window.location.href = target; }, 500);
+      }
+
+      async function handleLogin(e) {
+        e.preventDefault();
+        const button = e.target.querySelector('button[type=submit]');
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        if (!email || !password) { inlineMessage('Please fill in all fields.', 'error'); return; }
+        setBusy(button, true, 'Signing in…');
+        try {
+          const res = await HA.api.post('/api/auth/login', { email, password });
+          inlineMessage(`Welcome back, ${res.data.user.name || 'friend'}!`);
+          HA.toast.success('Logged in');
+          persistAndRedirect(res.data);
+        } catch (err) {
+          inlineMessage(err.message || 'Login failed', 'error');
+          HA.toast.error(err.message || 'Login failed');
+        } finally { setBusy(button, false); }
+      }
+
+      async function handleSignup(e) {
+        e.preventDefault();
+        const button = e.target.querySelector('button[type=submit]');
+        const name = document.getElementById('signupName').value.trim();
+        const email = document.getElementById('signupEmail').value.trim();
+        const password = document.getElementById('signupPassword').value;
+        const confirm = document.getElementById('signupConfirmPassword').value;
+        if (!name || !email || !password) { inlineMessage('Please fill in all fields.', 'error'); return; }
+        if (password.length < 4)             { inlineMessage('Password must be at least 4 characters.', 'error'); return; }
+        if (password !== confirm)            { inlineMessage('Passwords do not match.', 'error'); return; }
+        setBusy(button, true, 'Creating…');
+        try {
+          const res = await HA.api.post('/api/auth/signup', { name, email, password });
+          inlineMessage(`Welcome ${res.data.user.name}! Redirecting…`);
+          HA.toast.success('Account created');
+          persistAndRedirect(res.data);
+        } catch (err) {
+          const msg = err.errors ? Object.values(err.errors).join(' ') : err.message;
+          inlineMessage(msg || 'Signup failed', 'error');
+          HA.toast.error(msg || 'Signup failed');
+        } finally { setBusy(button, false); }
+      }
+
+      function showLogin() {
+        document.getElementById('loginForm').classList.remove('hidden');
+        document.getElementById('signupForm').classList.add('hidden');
+        document.getElementById('loginTab').classList.add('is-active');
+        document.getElementById('signupTab').classList.remove('is-active');
+        messageBox.style.display = 'none';
+      }
+      function showSignup() {
+        document.getElementById('loginForm').classList.add('hidden');
+        document.getElementById('signupForm').classList.remove('hidden');
+        document.getElementById('signupTab').classList.add('is-active');
+        document.getElementById('loginTab').classList.remove('is-active');
+        messageBox.style.display = 'none';
+      }
+
+      document.getElementById('loginForm').addEventListener('submit', handleLogin);
+      document.getElementById('signupForm').addEventListener('submit', handleSignup);
+      document.getElementById('switchToSignup').addEventListener('click', showSignup);
+      document.getElementById('switchToLogin').addEventListener('click', showLogin);
+      document.getElementById('loginTab').addEventListener('click', showLogin);
+      document.getElementById('signupTab').addEventListener('click', showSignup);
+
+      (async function autoSkip() {
+        if (!HA.auth.getToken()) return;
+        try {
+          const res = await HA.api.get('/api/auth/me');
+          if (res && res.data && res.data.user) {
+            HA.auth.setUser(res.data.user);
+            persistAndRedirect({ token: HA.auth.getToken(), user: res.data.user });
+          }
+        } catch (_) { HA.auth.clear(); }
+      })();
+    })();
+  </script>
+</body>
+</html>

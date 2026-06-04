@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Health knowledge | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .km-hero { padding: 2.2rem; margin: 1.4rem 0; position: relative; overflow: hidden; }
+    .km-hero h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); position: relative; }
+    .filter-bar {
+      display: flex; gap: .6rem; flex-wrap: wrap;
+      margin: 1.2rem 0 1rem;
+    }
+    .filter-bar input { flex: 1; min-width: 220px; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+    .disease-card {
+      padding: 1.1rem 1.15rem;
+      border-radius: var(--r-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border: 1px solid var(--ha-border);
+      transition: transform .25s var(--ease), border-color .25s;
+      cursor: pointer;
+    }
+    .disease-card:hover { transform: translateY(-3px); border-color: var(--ha-accent); }
+    .disease-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .disease-head h3 { font-size: 1rem; }
+    .disease-meta { color: var(--ha-text-mute); font-size: .82rem; margin-top: .3rem; }
+    .disease-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .65rem; }
+    .disease-body { display: none; margin-top: .8rem; font-size: .88rem; color: var(--ha-text-soft); }
+    .disease-body.is-open { display: block; }
+    .disease-body ul { padding-left: 1.1rem; margin: 0.45rem 0; }
+    .disease-body li { margin: .15rem 0; }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+  {% set active = 'know_more' %}
+
+  <main class="ha-container">
+    <section class="ha-card km-hero ha-fade-up">
+      <span class="ha-blob"></span>
+      <span class="ha-chip ha-chip--accent" style="position:relative;z-index:1"><i class="fas fa-book-medical"></i> Knowledge base</span>
+      <h1 style="margin-top:.6rem;">Common health conditions, simply explained.</h1>
+      <p style="max-width: 640px; position:relative;">Tap any condition to expand symptoms, recovery tips and the right specialist to consult.</p>
+    </section>
+
+    <div class="filter-bar">
+      <input id="filterQ" class="ha-input" placeholder="Search by name, symptom or category…" />
+      <select id="filterRisk" class="ha-select" style="max-width: 200px">
+        <option value="">All risk levels</option>
+        <option value="Low">Low</option>
+        <option value="Medium">Medium</option>
+        <option value="High">High</option>
+      </select>
+    </div>
+
+    <div class="grid" id="grid">
+      <div class="disease-card"><div class="ha-skeleton lg"></div><div class="ha-skeleton" style="margin-top:.6rem"></div></div>
+      <div class="disease-card"><div class="ha-skeleton lg"></div><div class="ha-skeleton" style="margin-top:.6rem"></div></div>
+      <div class="disease-card"><div class="ha-skeleton lg"></div><div class="ha-skeleton" style="margin-top:.6rem"></div></div>
+    </div>
+  </main>
+
+  <footer class="ha-container ha-footer">
+    <i class="fas fa-shield-heart"></i> HealthAware — knowledge for awareness, not a substitute for professional diagnosis.
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (function () {
+      const grid = document.getElementById('grid');
+      const filterQ = document.getElementById('filterQ');
+      const filterRisk = document.getElementById('filterRisk');
+      let all = [];
+
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+      function riskChip(r) {
+        const cls = ({Low:'ha-chip--low', Medium:'ha-chip--med', High:'ha-chip--high'})[r] || '';
+        return `<span class="ha-chip ${cls}"><i class="fas fa-shield-heart"></i> ${esc(r || 'Unknown')}</span>`;
+      }
+
+      function card(d) {
+        const tips = (d.tips || '').split('|').filter(Boolean);
+        const symptoms = (d.symptoms || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const specs = (d.specialties || []);
+        return `<div class="disease-card" data-id="${d.id}">
+          <div class="disease-head">
+            <h3>${esc(d.name)}</h3>
+            ${riskChip(d.risk)}
+          </div>
+          <div class="disease-meta">${esc(d.category || 'General')}</div>
+          <div class="disease-tags">${symptoms.slice(0, 5).map((s) => `<span class="ha-chip">${esc(s)}</span>`).join('')}</div>
+          <div class="disease-body">
+            <p>${esc(d.meaning || '')}</p>
+            ${specs.length ? `<div style="margin-top:.6rem"><strong style="color:var(--ha-text)">Consult:</strong> ${specs.map((s) => `<span class="ha-chip ha-chip--accent">${esc(s)}</span>`).join(' ')}</div>` : ''}
+            ${tips.length ? `<div style="margin-top:.6rem"><strong style="color:var(--ha-text)">Recovery tips:</strong><ul>${tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+            <div style="margin-top:.8rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+              <a class="ha-btn ha-btn--sm" href="/doctors/recommend"><i class="fas fa-user-doctor"></i> Find a specialist</a>
+              <a class="ha-btn ha-btn--ghost ha-btn--sm" href="/chatbot?msg=${encodeURIComponent('Tell me about ' + d.name)}"><i class="fas fa-comment-medical"></i> Ask AI</a>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function render() {
+        const q = filterQ.value.trim().toLowerCase();
+        const r = filterRisk.value;
+        const filtered = all.filter((d) => {
+          if (r && d.risk !== r) return false;
+          if (!q) return true;
+          const blob = [d.name, d.category, d.symptoms, d.meaning].join(' ').toLowerCase();
+          return blob.includes(q);
+        });
+        if (!filtered.length) {
+          grid.innerHTML = '<div class="ha-empty" style="grid-column:1/-1">No conditions match your filter.</div>';
+          return;
+        }
+        grid.innerHTML = filtered.map(card).join('');
+        grid.querySelectorAll('.disease-card').forEach((el) => {
+          el.addEventListener('click', () => {
+            const body = el.querySelector('.disease-body');
+            if (body) body.classList.toggle('is-open');
+          });
+        });
+      }
+
+      filterQ.addEventListener('input', render);
+      filterRisk.addEventListener('change', render);
+
+      HA.api.get('/api/diseases/').then((res) => {
+        all = (res.data && res.data.items) || [];
+        render();
+      }).catch((err) => {
+        grid.innerHTML = `<div class="ha-banner error">${err.message}</div>`;
+      });
+    })();
+  </script>
+</body>
+</html>

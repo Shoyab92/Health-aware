@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Admin | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .admin-shell { padding-bottom: 3rem; }
+    .stat-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin: 1.2rem 0; }
+    @media (max-width: 1100px) { .stat-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) { .stat-row { grid-template-columns: repeat(2, 1fr); } }
+
+    .admin-tabs {
+      display: flex; gap: 4px;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border);
+      border-radius: 999px; padding: 4px;
+      margin: 1.4rem 0 1rem;
+      overflow-x: auto;
+    }
+    .admin-tabs button {
+      border: none; background: transparent;
+      color: var(--ha-text-soft);
+      padding: 0.55rem 1rem; border-radius: 999px;
+      font-weight: 600; font-size: 0.88rem; cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      transition: all .2s var(--ease);
+    }
+    .admin-tabs button.is-active {
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.is-active { display: block; }
+
+    .admin-card { padding: 1.4rem; margin-top: 1rem; }
+    .admin-card h2 { font-size: 1.05rem; }
+
+    .form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+    @media (max-width: 720px) { .form-row { grid-template-columns: 1fr; } }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    .row-actions { display: inline-flex; gap: 0.35rem; }
+    .row-actions a {
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border-2);
+      color: var(--ha-text-soft);
+      font-size: 0.78rem; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      cursor: pointer;
+    }
+    .row-actions a.danger { color: #ffd0d0; border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.10); }
+    .row-actions a:hover { transform: translateY(-1px); }
+
+    .chart-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.2rem; }
+    @media (max-width: 980px) { .chart-grid { grid-template-columns: 1fr; } }
+    .chart-canvas-wrap { position: relative; height: 280px; margin-top: .6rem; }
+
+    .filter-mini {
+      display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.85rem;
+    }
+    .filter-mini .ha-input, .filter-mini .ha-select { padding: 0.55rem 0.85rem; }
+  </style>
+</head>
+<body>
+  {% include "_navbar.html" with context %}
+  {% set active = 'admin' %}
+
+  <main class="ha-container admin-shell">
+    <section class="ha-fade-up" style="margin-top: 1rem;">
+      <span class="ha-chip ha-chip--accent"><i class="fas fa-shield-halved"></i> Admin panel</span>
+      <h1 style="margin-top: .6rem;">Operations dashboard</h1>
+      <p style="max-width: 640px;">Manage doctors and diseases, review chats and contact messages, and monitor platform activity.</p>
+    </section>
+
+    <div class="stat-row" id="statRow">
+      <div class="ha-stat"><div class="ha-stat__icon"><i class="fas fa-users"></i></div><div><div class="ha-stat__num" id="stUsers" data-counter="0">0</div><div class="ha-stat__label">Users</div></div></div>
+      <div class="ha-stat tone-info"><div class="ha-stat__icon"><i class="fas fa-user-doctor"></i></div><div><div class="ha-stat__num" id="stDoctors" data-counter="0">0</div><div class="ha-stat__label">Doctors</div></div></div>
+      <div class="ha-stat tone-violet"><div class="ha-stat__icon"><i class="fas fa-book-medical"></i></div><div><div class="ha-stat__num" id="stDiseases" data-counter="0">0</div><div class="ha-stat__label">Diseases</div></div></div>
+      <div class="ha-stat tone-rose"><div class="ha-stat__icon"><i class="fas fa-comment-medical"></i></div><div><div class="ha-stat__num" id="stChats" data-counter="0">0</div><div class="ha-stat__label">Chats</div></div></div>
+      <div class="ha-stat tone-amber"><div class="ha-stat__icon"><i class="fas fa-envelope"></i></div><div><div class="ha-stat__num" id="stContacts" data-counter="0">0</div><div class="ha-stat__label">Contacts</div></div></div>
+    </div>
+
+    <div class="admin-tabs" role="tablist">
+      <button data-tab="overview" class="is-active"><i class="fas fa-gauge-high"></i> Overview</button>
+      <button data-tab="doctors"><i class="fas fa-user-doctor"></i> Doctors</button>
+      <button data-tab="diseases"><i class="fas fa-virus"></i> Diseases</button>
+      <button data-tab="users"><i class="fas fa-users"></i> Users</button>
+      <button data-tab="chats"><i class="fas fa-comments"></i> Chats</button>
+      <button data-tab="contacts"><i class="fas fa-envelope-open-text"></i> Contacts</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="tab-panel is-active" data-panel="overview">
+      <div class="chart-grid">
+        <div class="ha-card admin-card">
+          <h2 class="ha-card__title"><i class="fas fa-chart-line"></i> Chats (last 14 days)</h2>
+          <div class="chart-canvas-wrap"><canvas id="ovChats"></canvas></div>
+        </div>
+        <div class="ha-card admin-card">
+          <h2 class="ha-card__title"><i class="fas fa-chart-pie"></i> Disease risk distribution</h2>
+          <div class="chart-canvas-wrap"><canvas id="ovRisk"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-grid" style="margin-top: 1rem;">
+        <div class="ha-card admin-card">
+          <h2 class="ha-card__title"><i class="fas fa-chart-bar"></i> Doctors by specialty</h2>
+          <div class="chart-canvas-wrap"><canvas id="ovSpec"></canvas></div>
+        </div>
+        <div class="ha-card admin-card">
+          <h2 class="ha-card__title"><i class="fas fa-city"></i> Doctors by city</h2>
+          <div class="chart-canvas-wrap"><canvas id="ovCity"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOCTORS -->
+    <section class="tab-panel" data-panel="doctors">
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-plus-circle"></i> Add doctor</h2>
+        <form id="addDoctorForm" class="ha-stack" style="gap: .7rem;">
+          <div class="form-row">
+            <input class="ha-input" name="name" placeholder="Dr. Jane Doe" required />
+            <input class="ha-input" name="specialty" placeholder="Specialty (e.g. Cardiologist)" required />
+          </div>
+          <div class="form-row">
+            <input class="ha-input" name="qualification" placeholder="Qualifications (MBBS, MD…)" />
+            <input class="ha-input" name="hospital" placeholder="Hospital / clinic" />
+          </div>
+          <div class="form-row">
+            <input class="ha-input" name="city" placeholder="City" required />
+            <input class="ha-input" name="address" placeholder="Address" />
+          </div>
+          <div class="form-row">
+            <input class="ha-input" name="phone" placeholder="Phone" />
+            <input class="ha-input" name="email" type="email" placeholder="Email" />
+          </div>
+          <div class="form-row">
+            <input class="ha-input" name="experience_years" type="number" min="0" placeholder="Experience (yrs)" />
+            <input class="ha-input" name="rating" type="number" min="0" max="5" step="0.1" placeholder="Rating 0–5" />
+          </div>
+          <div class="form-row">
+            <input class="ha-input" name="consultation_fee" type="number" min="0" placeholder="Consultation fee (₹)" />
+            <input class="ha-input" name="availability" placeholder="Mon-Sat 10:00 AM - 6:00 PM" />
+          </div>
+          <div class="form-row">
+            <input class="ha-input" name="lat" type="number" step="0.000001" placeholder="Latitude (optional)" />
+            <input class="ha-input" name="lng" type="number" step="0.000001" placeholder="Longitude (optional)" />
+          </div>
+          <textarea class="ha-textarea" name="bio" placeholder="Short bio…" rows="2"></textarea>
+          <button class="ha-btn" type="submit"><i class="fas fa-save"></i> Add doctor</button>
+        </form>
+      </div>
+
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-list"></i> All doctors</h2>
+        <div class="filter-mini">
+          <input id="docFilter" class="ha-input" placeholder="Search name / specialty / city…" />
+        </div>
+        <div class="table-wrap">
+          <table class="ha-table">
+            <thead><tr><th>Doctor</th><th>Specialty</th><th>City</th><th>Rating</th><th>Fee</th><th>Actions</th></tr></thead>
+            <tbody id="doctorRows"><tr><td colspan="6"><div class="ha-skeleton lg"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- DISEASES -->
+    <section class="tab-panel" data-panel="diseases">
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-plus-circle"></i> Add disease</h2>
+        <form id="addDiseaseForm" class="ha-stack" style="gap: .7rem;">
+          <input class="ha-input" name="name" placeholder="Disease name" required />
+          <input class="ha-input" name="symptoms" placeholder="Symptoms (comma separated)" required />
+          <textarea class="ha-textarea" name="meaning" placeholder="Short description" required></textarea>
+          <textarea class="ha-textarea" name="tips" placeholder="Recovery tips separated by | symbol" required></textarea>
+          <div class="form-row">
+            <input class="ha-input" name="category" placeholder="Category (e.g. Respiratory)" />
+            <input class="ha-input" name="specialties" placeholder="Specialties (comma-separated)" />
+          </div>
+          <select class="ha-select" name="risk" required>
+            <option value="Low">🟢 Low risk</option>
+            <option value="Medium">🟡 Medium risk</option>
+            <option value="High">🔴 High risk</option>
+          </select>
+          <button class="ha-btn" type="submit"><i class="fas fa-save"></i> Add disease</button>
+        </form>
+      </div>
+
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-database"></i> Knowledge base</h2>
+        <div class="table-wrap">
+          <table class="ha-table">
+            <thead><tr><th>Disease</th><th>Symptoms</th><th>Risk</th><th>Specialties</th><th>Actions</th></tr></thead>
+            <tbody id="diseaseRows"><tr><td colspan="5"><div class="ha-skeleton lg"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- USERS -->
+    <section class="tab-panel" data-panel="users">
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-users"></i> Registered users</h2>
+        <div class="table-wrap">
+          <table class="ha-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+            <tbody id="userRows"><tr><td colspan="4"><div class="ha-skeleton lg"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHATS -->
+    <section class="tab-panel" data-panel="chats">
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-comments"></i> Recent chat logs</h2>
+        <div class="table-wrap">
+          <table class="ha-table">
+            <thead><tr><th>User message</th><th>Bot reply</th><th>Mode</th><th>Time</th></tr></thead>
+            <tbody id="chatRows"><tr><td colspan="4"><div class="ha-skeleton lg"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACTS -->
+    <section class="tab-panel" data-panel="contacts">
+      <div class="ha-card admin-card">
+        <h2 class="ha-card__title"><i class="fas fa-envelope-open-text"></i> Contact messages</h2>
+        <div class="table-wrap">
+          <table class="ha-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Message</th><th>Time</th><th>Actions</th></tr></thead>
+            <tbody id="contactRows"><tr><td colspan="5"><div class="ha-skeleton lg"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+  (function () {
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+    function fmtDate(iso) { if (!iso) return ''; try { return new Date(iso).toLocaleString(); } catch (_) { return iso; } }
+    const RISK_LABEL = { Low: '🟢 Low', Medium: '🟡 Medium', High: '🔴 High' };
+
+    // ---------- Tabs ----------
+    document.querySelectorAll('.admin-tabs button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.admin-tabs button').forEach((b) => b.classList.remove('is-active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        document.querySelector(`[data-panel="${btn.dataset.tab}"]`).classList.add('is-active');
+      });
+    });
+
+    // ---------- Stats + overview charts ----------
+    Chart.defaults.color = '#cbd5e1';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    const PALETTE = ['#14b8a6', '#38bdf8', '#a78bfa', '#fb7185', '#fbbf24', '#6fe6b0', '#f97316', '#22d3ee'];
+
+    function counter(el, target) {
+      if (!el) return;
+      const start = performance.now();
+      const dur = 900;
+      function tick(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(target * eased).toLocaleString();
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    async function loadOverview() {
+      try {
+        const res = await HA.api.get('/api/analytics/dashboard');
+        const d = res.data || {};
+        const ov = d.overview || {};
+        counter(document.getElementById('stUsers'), ov.users || 0);
+        counter(document.getElementById('stDoctors'), ov.doctors || 0);
+        counter(document.getElementById('stDiseases'), ov.diseases || 0);
+        counter(document.getElementById('stChats'), ov.chats || 0);
+        counter(document.getElementById('stContacts'), ov.contacts || 0);
+
+        const chats = d.chats_per_day || [];
+        new Chart(document.getElementById('ovChats'), {
+          type: 'line',
+          data: {
+            labels: chats.map((x) => new Date(x.date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })),
+            datasets: [{ data: chats.map((x) => x.count), tension: 0.35, borderColor: '#14b8a6',
+              backgroundColor: (c) => {
+                const g = c.chart.ctx.createLinearGradient(0, 0, 0, c.chart.height);
+                g.addColorStop(0, 'rgba(20,184,166,.45)'); g.addColorStop(1, 'rgba(20,184,166,0)');
+                return g;
+              }, fill: true, pointRadius: 3, borderWidth: 2 }],
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+            scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } },
+        });
+
+        const risk = d.disease_risk_split || [];
+        new Chart(document.getElementById('ovRisk'), {
+          type: 'doughnut',
+          data: { labels: risk.map((x) => x.risk),
+                  datasets: [{ data: risk.map((x) => x.count), backgroundColor: PALETTE, borderColor: 'rgba(8,17,28,.95)', borderWidth: 2 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
+                     plugins: { legend: { position: 'bottom' } } },
+        });
+
+        const spec = (d.doctors_by_specialty || []).slice(0, 10);
+        new Chart(document.getElementById('ovSpec'), {
+          type: 'bar',
+          data: { labels: spec.map((x) => x.specialty),
+                  datasets: [{ data: spec.map((x) => x.count), backgroundColor: PALETTE, borderRadius: 8, maxBarThickness: 28 }] },
+          options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                     scales: { x: { ticks: { precision: 0 } } } },
+        });
+
+        const city = d.doctors_by_city || [];
+        new Chart(document.getElementById('ovCity'), {
+          type: 'bar',
+          data: { labels: city.map((x) => x.city),
+                  datasets: [{ data: city.map((x) => x.count), backgroundColor: PALETTE, borderRadius: 8, maxBarThickness: 28 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                     scales: { y: { ticks: { precision: 0 } } } },
+        });
+      } catch (err) {
+        HA.toast.error(err.message || 'Could not load analytics');
+      }
+    }
+
+    // ---------- Doctors ----------
+    let allDoctors = [];
+
+    function renderDoctors() {
+      const q = (document.getElementById('docFilter').value || '').toLowerCase();
+      const items = allDoctors.filter((d) => !q || (d.name + d.specialty + d.city).toLowerCase().includes(q));
+      const tbody = document.getElementById('doctorRows');
+      if (!items.length) { tbody.innerHTML = '<tr><td colspan="6"><div class="ha-empty">No doctors found.</div></td></tr>'; return; }
+      tbody.innerHTML = items.map((d) => `
+        <tr data-id="${d.id}">
+          <td><strong>${esc(d.name)}</strong><br><small style="color:var(--ha-text-mute)">${esc(d.hospital || '')}</small></td>
+          <td>${esc(d.specialty)}</td>
+          <td>${esc(d.city)}</td>
+          <td>${Number(d.rating || 0).toFixed(1)} <i class="fas fa-star" style="color:#fbbf24"></i></td>
+          <td>₹ ${Number(d.consultation_fee || 0).toLocaleString('en-IN')}</td>
+          <td class="row-actions">
+            <a href="/doctors/${d.id}"><i class="fas fa-eye"></i> View</a>
+            <a href="/edit_doctor/${d.id}"><i class="fas fa-pen"></i> Edit</a>
+            <a class="danger" data-del-doc="${d.id}"><i class="fas fa-trash"></i> Delete</a>
+          </td>
+        </tr>`).join('');
+      tbody.querySelectorAll('[data-del-doc]').forEach((el) => {
+        el.addEventListener('click', async (e) => {
+          e.preventDefault();
+          if (!confirm('Delete this doctor?')) return;
+          try {
+            await HA.api.del('/api/doctors/' + el.dataset.delDoc);
+            HA.toast.success('Doctor deleted');
+            loadDoctors(); loadOverview();
+          } catch (err) { HA.toast.error(err.message || 'Delete failed'); }
+        });
+      });
+    }
+
+    async function loadDoctors() {
+      try {
+        const res = await HA.api.get('/api/doctors/?limit=300');
+        allDoctors = (res.data && res.data.items) || [];
+        renderDoctors();
+      } catch (err) {
+        document.getElementById('doctorRows').innerHTML = `<tr><td colspan="6"><div class="ha-banner error">${esc(err.message)}</div></td></tr>`;
+      }
+    }
+
+    function setupAddDoctorForm() {
+      const form = document.getElementById('addDoctorForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = form.querySelector('button[type=submit]');
+        const data = {
+          name: form.elements.name.value.trim(),
+          specialty: form.elements.specialty.value.trim(),
+          qualification: form.elements.qualification.value.trim(),
+          hospital: form.elements.hospital.value.trim(),
+          city: form.elements.city.value.trim(),
+          address: form.elements.address.value.trim(),
+          phone: form.elements.phone.value.trim(),
+          email: form.elements.email.value.trim(),
+          experience_years: Number(form.elements.experience_years.value || 0),
+          rating: Number(form.elements.rating.value || 0),
+          consultation_fee: Number(form.elements.consultation_fee.value || 0),
+          availability: form.elements.availability.value.trim(),
+          bio: form.elements.bio.value.trim(),
+        };
+        const lat = form.elements.lat.value, lng = form.elements.lng.value;
+        if (lat && lng) data.location = { lat: Number(lat), lng: Number(lng) };
+        if (!data.name || !data.specialty || !data.city) { HA.toast.error('Name, specialty and city are required.'); return; }
+        const original = button.innerHTML;
+        button.disabled = true; button.innerHTML = '<span class="ha-spinner"></span> Saving…';
+        try {
+          await HA.api.post('/api/doctors/', data);
+          HA.toast.success('Doctor added'); form.reset();
+          loadDoctors(); loadOverview();
+        } catch (err) {
+          HA.toast.error((err.errors ? Object.values(err.errors).join(' ') : err.message) || 'Save failed');
+        } finally {
+          button.disabled = false; button.innerHTML = original;
+        }
+      });
+      document.getElementById('docFilter').addEventListener('input', renderDoctors);
+    }
+
+    // ---------- Diseases ----------
+    async function loadDiseases() {
+      try {
+        const res = await HA.api.get('/api/diseases/');
+        const items = (res.data && res.data.items) || [];
+        const tbody = document.getElementById('diseaseRows');
+        if (!items.length) { tbody.innerHTML = '<tr><td colspan="5"><div class="ha-empty">No diseases yet.</div></td></tr>'; return; }
+        tbody.innerHTML = items.map((d) => `
+          <tr data-id="${d.id}">
+            <td><strong>${esc(d.name)}</strong><br><small style="color:var(--ha-text-mute)">${esc(d.category || '')}</small></td>
+            <td>${esc((d.symptoms || '').slice(0, 70))}</td>
+            <td>${RISK_LABEL[d.risk] || esc(d.risk)}</td>
+            <td>${(d.specialties || []).map((s) => `<span class="ha-chip">${esc(s)}</span>`).join(' ')}</td>
+            <td class="row-actions">
+              <a href="/edit_disease/${d.id}"><i class="fas fa-pen"></i> Edit</a>
+              <a class="danger" data-del-dis="${d.id}"><i class="fas fa-trash"></i> Delete</a>
+            </td>
+          </tr>`).join('');
+        tbody.querySelectorAll('[data-del-dis]').forEach((el) => {
+          el.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (!confirm('Delete this disease?')) return;
+            try {
+              await HA.api.del('/api/diseases/' + el.dataset.delDis);
+              HA.toast.success('Disease deleted'); loadDiseases(); loadOverview();
+            } catch (err) { HA.toast.error(err.message || 'Delete failed'); }
+          });
+        });
+      } catch (err) {
+        document.getElementById('diseaseRows').innerHTML = `<tr><td colspan="5"><div class="ha-banner error">${esc(err.message)}</div></td></tr>`;
+      }
+    }
+
+    function setupAddDiseaseForm() {
+      const form = document.getElementById('addDiseaseForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = form.querySelector('button[type=submit]');
+        const data = {
+          name: form.elements.name.value.trim(),
+          symptoms: form.elements.symptoms.value.trim(),
+          meaning: form.elements.meaning.value.trim(),
+          tips: form.elements.tips.value.trim(),
+          risk: form.elements.risk.value,
+          category: form.elements.category.value.trim(),
+          specialties: (form.elements.specialties.value || '').split(',').map((s) => s.trim()).filter(Boolean),
+        };
+        if (!data.name || !data.symptoms || !data.meaning || !data.tips) { HA.toast.error('All required fields must be filled.'); return; }
+        const original = button.innerHTML;
+        button.disabled = true; button.innerHTML = '<span class="ha-spinner"></span> Saving…';
+        try {
+          await HA.api.post('/api/diseases/', data);
+          HA.toast.success('Disease added'); form.reset();
+          loadDiseases(); loadOverview();
+        } catch (err) {
+          HA.toast.error((err.errors ? Object.values(err.errors).join(' ') : err.message) || 'Save failed');
+        } finally {
+          button.disabled = false; button.innerHTML = original;
+        }
+      });
+    }
+
+    // ---------- Users / Chats / Contacts ----------
+    async function loadUsers() {
+      try {
+        const res = await HA.api.get('/api/admin/users');
+        const items = (res.data && res.data.items) || [];
+        document.getElementById('userRows').innerHTML = items.length
+          ? items.map((u) => `<tr><td><strong>${esc(u.name)}</strong></td><td>${esc(u.email)}</td><td>${u.role === 'admin' ? '🛡 Admin' : '👤 User'}</td><td>${esc(fmtDate(u.created_at))}</td></tr>`).join('')
+          : '<tr><td colspan="4"><div class="ha-empty">No users yet.</div></td></tr>';
+      } catch (err) {
+        document.getElementById('userRows').innerHTML = `<tr><td colspan="4"><div class="ha-banner error">${esc(err.message)}</div></td></tr>`;
+      }
+    }
+
+    async function loadChats() {
+      try {
+        const res = await HA.api.get('/api/admin/chats');
+        const items = (res.data && res.data.items) || [];
+        document.getElementById('chatRows').innerHTML = items.length
+          ? items.map((c) => `<tr><td>${esc((c.user_msg || '').slice(0, 110))}</td><td>${esc((c.bot_msg || '').slice(0, 180))}…</td><td>${c.mode === 'rule' ? '📚 Rule' : '🤖 AI'}</td><td>${esc(fmtDate(c.created_at))}</td></tr>`).join('')
+          : '<tr><td colspan="4"><div class="ha-empty">No chats yet.</div></td></tr>';
+      } catch (err) {
+        document.getElementById('chatRows').innerHTML = `<tr><td colspan="4"><div class="ha-banner error">${esc(err.message)}</div></td></tr>`;
+      }
+    }
+
+    async function loadContacts() {
+      try {
+        const res = await HA.api.get('/api/contact/');
+        const items = (res.data && res.data.items) || [];
+        const tbody = document.getElementById('contactRows');
+        tbody.innerHTML = items.length
+          ? items.map((c) => `<tr data-id="${c.id}"><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${esc((c.message || '').slice(0, 200))}</td><td>${esc(fmtDate(c.created_at))}</td><td class="row-actions"><a class="danger" data-del-contact="${c.id}"><i class="fas fa-trash"></i> Delete</a></td></tr>`).join('')
+          : '<tr><td colspan="5"><div class="ha-empty">No contact messages yet.</div></td></tr>';
+        tbody.querySelectorAll('[data-del-contact]').forEach((el) => {
+          el.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (!confirm('Delete this message?')) return;
+            try { await HA.api.del('/api/contact/' + el.dataset.delContact); HA.toast.success('Deleted'); loadContacts(); loadOverview(); }
+            catch (err) { HA.toast.error(err.message || 'Delete failed'); }
+          });
+        });
+      } catch (err) {
+        document.getElementById('contactRows').innerHTML = `<tr><td colspan="5"><div class="ha-banner error">${esc(err.message)}</div></td></tr>`;
+      }
+    }
+
+    setupAddDoctorForm();
+    setupAddDiseaseForm();
+    loadOverview();
+    loadDoctors();
+    loadDiseases();
+    loadUsers();
+    loadChats();
+    loadContacts();
+  })();
+  </script>
+</body>
+</html>

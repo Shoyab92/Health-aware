@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Find Doctors | HealthAware</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <style>
+    .doctors-shell { padding-bottom: 3rem; }
+
+    .doctors-hero {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 1.5rem;
+      align-items: stretch;
+      margin: 1.2rem 0 1.6rem;
+    }
+    @media (max-width: 980px) { .doctors-hero { grid-template-columns: 1fr; } }
+
+    .hero-card { position: relative; overflow: hidden; padding: 1.8rem 1.8rem; }
+    .hero-card .ha-blob { top: -40px; right: -60px; }
+    .hero-card h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin-bottom: .5rem; }
+    .hero-card p { max-width: 620px; }
+
+    .filters-card { padding: 1.4rem 1.4rem; }
+    .filters-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+      gap: 0.8rem;
+    }
+    @media (max-width: 980px) { .filters-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .filters-grid { grid-template-columns: 1fr; } }
+
+    .filter-actions { display: flex; gap: 0.6rem; margin-top: 0.9rem; flex-wrap: wrap; }
+
+    .view-toggle {
+      display: inline-flex; gap: 2px;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border-2);
+      border-radius: 999px;
+      padding: 4px;
+    }
+    .view-toggle button {
+      border: none; background: transparent;
+      color: var(--ha-text-soft);
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      display: inline-flex; align-items: center; gap: 0.35rem;
+    }
+    .view-toggle button.is-active {
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b;
+    }
+
+    .results-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0.8rem;
+    }
+    .results-meta .count { color: var(--ha-text-soft); font-size: 0.9rem; }
+
+    /* List grid */
+    .doctor-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+
+    .doctor-card {
+      position: relative;
+      border-radius: var(--r-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border: 1px solid var(--ha-border);
+      padding: 1.15rem 1.15rem 1rem;
+      transition: transform .25s var(--ease-out), border-color .25s, box-shadow .25s;
+      overflow: hidden;
+    }
+    .doctor-card:hover { transform: translateY(-3px); border-color: var(--ha-accent); box-shadow: var(--shadow-lg); }
+    .doc-head { display: flex; gap: 0.9rem; align-items: center; }
+    .doc-avatar {
+      width: 52px; height: 52px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--ha-primary), var(--ha-accent));
+      color: #04211b;
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 1.1rem;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px -10px rgba(20,184,166,.7);
+    }
+    .doc-name { font-weight: 700; color: var(--ha-text); line-height: 1.25; }
+    .doc-spec { font-size: 0.82rem; color: var(--ha-accent); margin-top: 2px; font-weight: 600; }
+    .doc-rating {
+      margin-left: auto;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      background: rgba(251,191,36,0.15);
+      border: 1px solid rgba(251,191,36,0.4);
+      color: #ffe6a8;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .doc-body { margin-top: 0.85rem; display: grid; gap: 0.45rem; font-size: 0.85rem; color: var(--ha-text-soft); }
+    .doc-body i { color: var(--ha-accent); width: 16px; }
+    .doc-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
+      margin-top: 1rem; padding-top: 0.85rem;
+      border-top: 1px solid var(--ha-border);
+    }
+    .doc-fee { color: var(--ha-text); font-weight: 700; font-size: 0.95rem; }
+    .doc-fee small { color: var(--ha-text-mute); font-weight: 500; }
+    .doc-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.65rem; }
+    .doc-dist {
+      position: absolute; top: 12px; right: 12px;
+      background: rgba(56,189,248,0.18);
+      border: 1px solid rgba(56,189,248,0.4);
+      color: #d6f0ff; font-size: 0.72rem; font-weight: 700;
+      padding: 0.25rem 0.55rem; border-radius: 999px;
+    }
+
+    /* Map view */
+    .map-view {
+      display: none;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 1rem;
+      min-height: 520px;
+    }
+    .map-view.is-active { display: grid; }
+    @media (max-width: 980px) { .map-view { grid-template-columns: 1fr; } }
+    .map-canvas { height: 540px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--ha-border); }
+    .map-side {
+      max-height: 540px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 0.7rem;
+      padding-right: 4px;
+    }
+    .list-view.hidden { display: none; }
+
+    .geo-pill {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: var(--ha-surface);
+      border: 1px solid var(--ha-border-2);
+      padding: 0.45rem 0.85rem; border-radius: 999px;
+      color: var(--ha-text-soft); font-size: 0.82rem;
+    }
+    .geo-pill.ok { border-color: rgba(34,197,94,0.5); color: #c4ffd2; background: rgba(34,197,94,0.10); }
+
+    /* Leaflet override to fit dark theme */
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: rgba(8, 17, 28, 0.96); color: var(--ha-text);
+      border-radius: 12px; border: 1px solid var(--ha-border-2);
+    }
+    .leaflet-popup-content { margin: 0.7rem 0.85rem; font-family: 'Inter', sans-serif; font-size: 0.85rem; }
+    .leaflet-popup-content strong { color: var(--ha-accent); }
+  </style>
+</head>
+<body>
+
+  {% include "_navbar.html" with context %}
+  {% set active = 'doctors' %}
+
+  <main class="ha-container doctors-shell">
+
+    <section class="doctors-hero">
+      <div class="ha-card hero-card ha-fade-up">
+        <span class="ha-blob"></span>
+        <span class="ha-chip ha-chip--accent" style="position:relative;z-index:1"><i class="fas fa-user-doctor"></i> Doctor directory</span>
+        <h1 style="position:relative;z-index:1; margin-top:.6rem;">Find the right doctor, near you.</h1>
+        <p style="position:relative;z-index:1;">
+          Search verified doctors by specialty, city, rating and distance. Share your location for
+          accurate nearby results, or browse by specialty and disease.
+        </p>
+        <div style="position:relative;z-index:1; display:flex; gap:.6rem; flex-wrap:wrap; margin-top:.9rem;">
+          <a href="/doctors/recommend" class="ha-btn"><i class="fas fa-stethoscope"></i> Recommend by symptoms</a>
+          <button class="ha-btn ha-btn--ghost" id="useLocationBtn"><i class="fas fa-location-crosshairs"></i> Use my location</button>
+          <span id="geoStatus" class="geo-pill"><i class="fas fa-circle-info"></i> Location not shared yet</span>
+        </div>
+      </div>
+
+      <div class="ha-card filters-card ha-fade-up" data-delay="1">
+        <h2 class="ha-card__title"><i class="fas fa-sliders"></i> Filter doctors</h2>
+        <div class="filters-grid">
+          <div class="ha-field">
+            <label class="ha-label" for="q">Search</label>
+            <input id="q" class="ha-input" placeholder="Name, hospital…" />
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="specialty">Specialty</label>
+            <select id="specialty" class="ha-select"><option value="">All</option></select>
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="city">City</label>
+            <select id="city" class="ha-select"><option value="">All</option></select>
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="min_rating">Min rating</label>
+            <select id="min_rating" class="ha-select">
+              <option value="">Any</option>
+              <option value="4.0">4.0+</option>
+              <option value="4.5">4.5+</option>
+              <option value="4.7">4.7+</option>
+            </select>
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="sort">Sort by</label>
+            <select id="sort" class="ha-select">
+              <option value="rating">Rating</option>
+              <option value="experience">Experience</option>
+              <option value="fee_low">Fee (low → high)</option>
+              <option value="name">Name (A-Z)</option>
+              <option value="distance">Distance (needs location)</option>
+            </select>
+          </div>
+          <div class="ha-field">
+            <label class="ha-label" for="max_km">Max distance</label>
+            <select id="max_km" class="ha-select">
+              <option value="">Any</option>
+              <option value="5">Within 5 km</option>
+              <option value="10">Within 10 km</option>
+              <option value="25">Within 25 km</option>
+              <option value="50">Within 50 km</option>
+            </select>
+          </div>
+        </div>
+        <div class="filter-actions">
+          <button id="applyBtn" class="ha-btn ha-btn--sm"><i class="fas fa-filter"></i> Apply filters</button>
+          <button id="resetBtn" class="ha-btn ha-btn--ghost ha-btn--sm"><i class="fas fa-rotate-left"></i> Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="results-meta">
+        <div class="count" id="resultsCount">Loading doctors…</div>
+        <div class="view-toggle" role="tablist">
+          <button data-view="list" class="is-active"><i class="fas fa-list"></i> List</button>
+          <button data-view="map"><i class="fas fa-map-location-dot"></i> Map</button>
+        </div>
+      </div>
+
+      <div class="list-view" id="listView">
+        <div class="doctor-grid" id="doctorGrid">
+          <div class="doctor-card"><div class="ha-skeleton xl"></div><div class="ha-skeleton lg" style="margin-top:.6rem"></div><div class="ha-skeleton" style="margin-top:.6rem"></div></div>
+          <div class="doctor-card"><div class="ha-skeleton xl"></div><div class="ha-skeleton lg" style="margin-top:.6rem"></div><div class="ha-skeleton" style="margin-top:.6rem"></div></div>
+          <div class="doctor-card"><div class="ha-skeleton xl"></div><div class="ha-skeleton lg" style="margin-top:.6rem"></div><div class="ha-skeleton" style="margin-top:.6rem"></div></div>
+        </div>
+      </div>
+
+      <div class="map-view" id="mapView">
+        <div id="mapCanvas" class="map-canvas"></div>
+        <div class="map-side" id="mapSide"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ha-container ha-footer">
+    <i class="fas fa-shield-heart"></i> HealthAware doctor directory — for awareness; always verify with the clinic before visiting.
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth-guard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    (function () {
+      const grid = document.getElementById('doctorGrid');
+      const mapSide = document.getElementById('mapSide');
+      const resultsCount = document.getElementById('resultsCount');
+      const geoStatus = document.getElementById('geoStatus');
+      const useLocationBtn = document.getElementById('useLocationBtn');
+      const applyBtn = document.getElementById('applyBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const listView = document.getElementById('listView');
+      const mapView = document.getElementById('mapView');
+
+      const inputs = {
+        q: document.getElementById('q'),
+        specialty: document.getElementById('specialty'),
+        city: document.getElementById('city'),
+        min_rating: document.getElementById('min_rating'),
+        sort: document.getElementById('sort'),
+        max_km: document.getElementById('max_km'),
+      };
+
+      let userLoc = null;
+      let map = null;
+      let markers = [];
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function initialize(opts) {
+        const specs = opts.specialties || [];
+        const cities = opts.cities || [];
+        const specSel = inputs.specialty;
+        const citySel = inputs.city;
+        specs.forEach((s) => specSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`));
+        cities.forEach((c) => citySel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`));
+      }
+
+      function avatarInitials(name) {
+        return (name || '').replace('Dr.', '').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+      }
+
+      function doctorCard(d) {
+        const rating = d.rating ? Number(d.rating).toFixed(1) : '—';
+        const distance = d.distance_km != null ? `<span class="doc-dist"><i class="fas fa-route"></i> ${d.distance_km} km</span>` : '';
+        const langs = (d.languages || []).slice(0, 3).map(l => `<span class="ha-chip">${escapeHtml(l)}</span>`).join('');
+        return `
+          <div class="doctor-card ha-fade-up" data-id="${d.id}">
+            ${distance}
+            <div class="doc-head">
+              <div class="doc-avatar">${escapeHtml(avatarInitials(d.name))}</div>
+              <div>
+                <div class="doc-name">${escapeHtml(d.name)}</div>
+                <div class="doc-spec">${escapeHtml(d.specialty)} · ${d.experience_years || 0} yrs exp.</div>
+              </div>
+              <span class="doc-rating"><i class="fas fa-star"></i> ${rating}</span>
+            </div>
+            <div class="doc-body">
+              <div><i class="fas fa-hospital"></i> ${escapeHtml(d.hospital || '—')}</div>
+              <div><i class="fas fa-location-dot"></i> ${escapeHtml(d.address || d.city || '—')}</div>
+              <div><i class="fas fa-clock"></i> ${escapeHtml(d.availability || 'By appointment')}</div>
+              <div><i class="fas fa-phone"></i> <a href="tel:${escapeHtml(d.phone || '')}">${escapeHtml(d.phone || '—')}</a></div>
+              ${d.email ? `<div><i class="fas fa-envelope"></i> <a href="mailto:${escapeHtml(d.email)}">${escapeHtml(d.email)}</a></div>` : ''}
+            </div>
+            <div class="doc-chips">${langs}</div>
+            <div class="doc-foot">
+              <div class="doc-fee">₹ ${Number(d.consultation_fee || 0).toLocaleString('en-IN')} <small>· consultation</small></div>
+              <a class="ha-btn ha-btn--sm" href="/doctors/${d.id}"><i class="fas fa-arrow-right"></i> View</a>
+            </div>
+          </div>`;
+      }
+
+      function render(items) {
+        if (!items.length) {
+          grid.innerHTML = '<div class="ha-empty" style="grid-column:1/-1">No doctors match your filters. Try widening the criteria.</div>';
+          mapSide.innerHTML = '<div class="ha-empty">No doctors to plot.</div>';
+        } else {
+          grid.innerHTML = items.map(doctorCard).join('');
+          mapSide.innerHTML = items.map(doctorCard).join('');
+        }
+        resultsCount.innerHTML = `<i class="fas fa-circle-check" style="color:var(--ha-accent)"></i> ${items.length} doctor${items.length === 1 ? '' : 's'} found`;
+        if (map) plotMarkers(items);
+      }
+
+      function ensureMap() {
+        if (map) return map;
+        map = L.map('mapCanvas', { zoomControl: true, attributionControl: false }).setView([20.5937, 78.9629], 5);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd', maxZoom: 19,
+        }).addTo(map);
+        return map;
+      }
+
+      function plotMarkers(items) {
+        markers.forEach((m) => map.removeLayer(m));
+        markers = [];
+        const points = [];
+        items.forEach((d) => {
+          if (!d.location || d.location.lat == null) return;
+          const marker = L.circleMarker([d.location.lat, d.location.lng], {
+            radius: 9, color: '#9bffcf', weight: 2, fillColor: '#14b8a6', fillOpacity: 0.85,
+          }).addTo(map);
+          marker.bindPopup(`<strong>${escapeHtml(d.name)}</strong><br>${escapeHtml(d.specialty)} · ${escapeHtml(d.hospital || '')}<br><a href="/doctors/${d.id}" style="color:#9bffcf">View profile →</a>`);
+          markers.push(marker);
+          points.push([d.location.lat, d.location.lng]);
+        });
+        if (userLoc) {
+          const me = L.circleMarker([userLoc.lat, userLoc.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#38bdf8', fillOpacity: 0.95 }).addTo(map);
+          me.bindPopup('<strong>You are here</strong>');
+          markers.push(me);
+          points.push([userLoc.lat, userLoc.lng]);
+        }
+        if (points.length) {
+          const bounds = L.latLngBounds(points);
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+        }
+      }
+
+      function buildQuery() {
+        const params = new URLSearchParams();
+        const q = inputs.q.value.trim();
+        if (q) params.set('q', q);
+        if (inputs.specialty.value) params.set('specialty', inputs.specialty.value);
+        if (inputs.city.value) params.set('city', inputs.city.value);
+        if (inputs.min_rating.value) params.set('min_rating', inputs.min_rating.value);
+        if (inputs.sort.value) params.set('sort', inputs.sort.value);
+        if (inputs.max_km.value) params.set('max_km', inputs.max_km.value);
+        if (userLoc) {
+          params.set('lat', userLoc.lat);
+          params.set('lng', userLoc.lng);
+        }
+        return params;
+      }
+
+      async function load() {
+        resultsCount.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading doctors…';
+        const params = buildQuery();
+        try {
+          const res = await HA.api.get('/api/doctors/?' + params.toString());
+          if (res.data) {
+            if (res.data.specialties && inputs.specialty.children.length <= 1) initialize(res.data);
+            render(res.data.items || []);
+          }
+        } catch (err) {
+          grid.innerHTML = `<div class="ha-banner error">Could not load doctors: ${escapeHtml(err.message)}</div>`;
+          resultsCount.textContent = '';
+        }
+      }
+
+      // View toggle
+      document.querySelectorAll('.view-toggle button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.view-toggle button').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          const view = btn.dataset.view;
+          if (view === 'map') {
+            listView.classList.add('hidden');
+            mapView.classList.add('is-active');
+            setTimeout(() => { ensureMap().invalidateSize(); }, 30);
+          } else {
+            mapView.classList.remove('is-active');
+            listView.classList.remove('hidden');
+          }
+        });
+      });
+
+      // Geolocation
+      useLocationBtn.addEventListener('click', () => {
+        if (!('geolocation' in navigator)) {
+          HA.toast.warning('Your browser does not support geolocation.');
+          return;
+        }
+        geoStatus.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Requesting location…';
+        navigator.geolocation.getCurrentPosition((pos) => {
+          userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          geoStatus.classList.add('ok');
+          geoStatus.innerHTML = `<i class="fas fa-circle-check"></i> Location shared (${userLoc.lat.toFixed(3)}, ${userLoc.lng.toFixed(3)})`;
+          inputs.sort.value = 'distance';
+          load();
+        }, (err) => {
+          geoStatus.classList.remove('ok');
+          geoStatus.innerHTML = '<i class="fas fa-triangle-exclamation"></i> Location blocked — showing all cities';
+          HA.toast.warning('Location permission denied. Showing all doctors.');
+        }, { enableHighAccuracy: true, timeout: 8000 });
+      });
+
+      applyBtn.addEventListener('click', load);
+      resetBtn.addEventListener('click', () => {
+        Object.values(inputs).forEach((el) => { el.value = ''; });
+        inputs.sort.value = 'rating';
+        userLoc = null;
+        geoStatus.classList.remove('ok');
+        geoStatus.innerHTML = '<i class="fas fa-circle-info"></i> Location not shared yet';
+        load();
+      });
+
+      ['change'].forEach((evt) => {
+        Object.values(inputs).forEach((el) => el.addEventListener(evt, load));
+      });
+      inputs.q.addEventListener('keypress', (e) => { if (e.key === 'Enter') load(); });
+
+      load();
+    })();
+  </script>
+</body>
+</html>
